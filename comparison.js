@@ -2,14 +2,14 @@
 const SYSTEM_PROMPT = "You are a helpful Thai language tutor. The user is a beginner studying for a professional Thai exam (CU-TFL). Explain grammar, words, and tones clearly in Cantonese (using Traditional Chinese characters). Use Thai script where helpful.";
 
 let deepseekKey = localStorage.getItem('deepseek_api_key');
-let geminiKey = localStorage.getItem('gemini_api_key');
 
-// Chat histories for context
+// Chat history for context
 let deepseekHistory = [{ role: "system", content: SYSTEM_PROMPT }];
-let geminiHistory = []; // Gemini uses a different history structure
 
 // --- 2. INITIALIZATION ---
 document.addEventListener('DOMContentLoaded', () => {
+    localStorage.removeItem('gemini_api_key');
+    localStorage.removeItem('gemini_region_blocked');
     checkKeys();
 });
 
@@ -17,12 +17,10 @@ function checkKeys() {
     const setup = document.getElementById('api-setup-container');
     const input = document.getElementById('chat-input-container');
     const dsInput = document.getElementById('deepseek-key-input');
-    const gmInput = document.getElementById('gemini-key-input');
 
-    if (deepseekKey) dsInput.value = deepseekKey;
-    if (geminiKey) gmInput.value = geminiKey;
+    if (deepseekKey && dsInput) dsInput.value = deepseekKey;
 
-    if (deepseekKey && geminiKey) {
+    if (deepseekKey) {
         setup.classList.add('hidden');
         input.classList.remove('hidden');
     } else {
@@ -33,19 +31,12 @@ function checkKeys() {
 
 function saveApiKeys() {
     const ds = document.getElementById('deepseek-key-input').value.trim();
-    const gm = document.getElementById('gemini-key-input').value.trim();
-
-    if (ds) {
-        deepseekKey = ds;
-        localStorage.setItem('deepseek_api_key', ds);
-    }
-    if (gm) {
-        geminiKey = gm;
-        localStorage.setItem('gemini_api_key', gm);
-    }
-
+    if (!ds) return;
+    deepseekKey = ds;
+    localStorage.setItem('deepseek_api_key', ds);
+    localStorage.removeItem('gemini_api_key');
+    localStorage.removeItem('gemini_region_blocked');
     checkKeys();
-    alert("API Keys saved successfully!");
 }
 
 // --- 3. CHAT LOGIC ---
@@ -55,24 +46,12 @@ async function sendToBoth() {
     const message = input.value.trim();
     if (!message) return;
 
-    // Clear input
     input.value = '';
-
-    // Add user message to both windows
     appendMessage('deepseek', 'user', message);
-    appendMessage('gemini', 'user', message);
 
-    // Add loading indicators
     const dsLoadingId = 'ds-loading-' + Date.now();
-    const gmLoadingId = 'gm-loading-' + Date.now();
     appendMessage('deepseek', 'assistant', 'Thinking...', dsLoadingId);
-    appendMessage('gemini', 'assistant', 'Thinking...', gmLoadingId);
-
-    // Call both APIs in parallel
-    Promise.all([
-        callDeepSeek(message, dsLoadingId),
-        callGemini(message, gmLoadingId)
-    ]);
+    callDeepSeek(message, dsLoadingId);
 }
 
 async function callDeepSeek(message, loadingId) {
@@ -108,49 +87,6 @@ async function callDeepSeek(message, loadingId) {
 
     } catch (error) {
         console.error('DeepSeek Error:', error);
-        const loadingEl = document.getElementById(loadingId);
-        if (loadingEl) {
-            loadingEl.innerText = "Error: " + error.message;
-            loadingEl.classList.add('bg-red-100', 'text-red-800');
-        }
-    }
-}
-
-async function callGemini(message, loadingId) {
-    geminiHistory.push({ role: "user", parts: [{ text: message }] });
-
-    try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey}`;
-
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                systemInstruction: {
-                    parts: [{ text: SYSTEM_PROMPT }]
-                },
-                contents: geminiHistory
-            })
-        });
-
-        if (!response.ok) {
-            const error = await response.json().catch(() => ({}));
-            throw new Error(error.error?.message || `Server error: ${response.status}`);
-        }
-
-        const data = await response.json();
-        const content = data.candidates?.[0]?.content?.parts?.[0]?.text;
-
-        if (!content) throw new Error("No response from AI.");
-
-        geminiHistory.push({ role: "model", parts: [{ text: content }] });
-
-        const loadingEl = document.getElementById(loadingId);
-        if (loadingEl) loadingEl.remove();
-        appendMessage('gemini', 'assistant', content);
-
-    } catch (error) {
-        console.error('Gemini Error:', error);
         const loadingEl = document.getElementById(loadingId);
         if (loadingEl) {
             loadingEl.innerText = "Error: " + error.message;

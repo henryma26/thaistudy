@@ -13,6 +13,53 @@ let readingSessionAnswered = 0;
 let writingPromptIndex = -1;
 let writingTimerSeconds = 3600;
 let writingTimerHandle = null;
+let listeningLevelFilter = 'all';
+let readingLevelFilter = 'all';
+
+function levelOf(item) {
+    return item.level || 'intermediate';
+}
+
+function getListeningPool() {
+    const bank = typeof getAiBank === 'function' ? (getAiBank().listening || []) : [];
+    const all = cutflListeningQuestions.concat(bank);
+    if (listeningLevelFilter === 'all') return all;
+    return all.filter(q => levelOf(q) === listeningLevelFilter);
+}
+
+function getReadingPool() {
+    const bank = typeof getAiBank === 'function' ? (getAiBank().reading || []) : [];
+    const all = cutflReadingQuestions.concat(bank);
+    if (readingLevelFilter === 'all') return all;
+    return all.filter(q => levelOf(q) === readingLevelFilter);
+}
+
+function updateFilterButtons(selector, attr, value) {
+    document.querySelectorAll(selector).forEach(btn => {
+        const active = btn.dataset[attr] === value;
+        btn.className = active
+            ? `${selector.slice(1)} px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white`
+            : `${selector.slice(1)} px-3 py-1.5 rounded-full text-xs font-bold bg-white border text-slate-600`;
+    });
+}
+
+function setListeningLevelFilter(f) {
+    listeningLevelFilter = f;
+    listeningIndex = 0;
+    updateFilterButtons('.listening-filter', 'lfilter', f);
+    resetListeningExercise();
+}
+
+function setReadingLevelFilter(f) {
+    readingLevelFilter = f;
+    readingIndex = 0;
+    updateFilterButtons('.reading-filter', 'rfilter', f);
+    resetReadingExercise();
+}
+
+function resetReadingExercise() {
+    renderReadingQuestion();
+}
 
 function getCutflProgress() {
     const fallback = {
@@ -74,7 +121,9 @@ function updateCutflDashboard() {
 function initializeCutflTargetDate() {
     const input = document.getElementById('cutfl-target-date');
     if (!input) return;
-    input.value = localStorage.getItem(CUTFL_TARGET_DATE_KEY) || '2027-06-01';
+    const saved = localStorage.getItem(CUTFL_TARGET_DATE_KEY);
+    if (!saved) localStorage.setItem(CUTFL_TARGET_DATE_KEY, '2027-06-01');
+    input.value = saved || '2027-06-01';
     updateCutflDaysLeft();
 }
 
@@ -82,6 +131,7 @@ function saveCutflTargetDate() {
     const value = document.getElementById('cutfl-target-date')?.value;
     if (value) localStorage.setItem(CUTFL_TARGET_DATE_KEY, value);
     updateCutflDaysLeft();
+    if (typeof updateLearningWidgets === 'function') updateLearningWidgets();
 }
 
 function updateCutflDaysLeft() {
@@ -119,12 +169,21 @@ function createAnswerButtons(container, options, onSelect) {
 }
 
 function renderListeningQuestion() {
-    const item = cutflListeningQuestions[listeningIndex];
+    const pool = getListeningPool();
+    const questionEl = document.getElementById('listening-question');
+    if (!pool.length) {
+        questionEl.innerText = '呢個難度暫時冇題目，試吓用 AI 生成，或者揀「全部」。';
+        document.getElementById('listening-options').innerHTML = '';
+        document.getElementById('listening-progress').innerText = '0 / 0';
+        return;
+    }
+    if (listeningIndex >= pool.length) listeningIndex = 0;
+    const item = pool[listeningIndex];
     listeningAnswered = false;
     listeningPlayed = false;
-    document.getElementById('listening-type').innerText = item.type;
-    document.getElementById('listening-progress').innerText = `${listeningIndex + 1} / ${cutflListeningQuestions.length}`;
-    document.getElementById('listening-question').innerText = item.question;
+    document.getElementById('listening-type').innerText = `${item.type} · ${levelOf(item)}`;
+    document.getElementById('listening-progress').innerText = `${listeningIndex + 1} / ${pool.length}`;
+    questionEl.innerText = item.question;
     document.getElementById('listening-play-status').innerText = '按下播放，然後回答問題';
     const playButton = document.getElementById('listening-play-btn');
     playButton.disabled = false;
@@ -135,7 +194,9 @@ function renderListeningQuestion() {
 }
 
 function playListeningAudio() {
-    const item = cutflListeningQuestions[listeningIndex];
+    const pool = getListeningPool();
+    if (!pool.length) return;
+    const item = pool[listeningIndex];
     const examMode = document.getElementById('listening-exam-mode')?.checked;
     if (examMode && listeningPlayed) return;
     listeningPlayed = true;
@@ -153,11 +214,16 @@ function playListeningAudio() {
 function answerListeningQuestion(selected, selectedButton) {
     if (listeningAnswered) return;
     listeningAnswered = true;
-    const item = cutflListeningQuestions[listeningIndex];
+    const pool = getListeningPool();
+    const item = pool[listeningIndex];
     const correct = selected === item.answer;
     listeningSessionAnswered += 1;
     if (correct) listeningSessionCorrect += 1;
     recordCutflMultipleChoice('listening', correct);
+    if (typeof trackDailyActivity === 'function') trackDailyActivity('listening', correct);
+    if (!correct && typeof logError === 'function') {
+        logError({ skill: 'listening', type: item.type, audio: item.audio, question: item.question, options: item.options, answer: item.answer, chosen: item.options[selected], explanation: item.explanation });
+    }
     showCutflAnswerResult('listening', item, selected, selectedButton, correct);
     document.getElementById('listening-session-score').innerText = `${listeningSessionCorrect} / ${listeningSessionAnswered}`;
 }
@@ -180,7 +246,9 @@ function showCutflAnswerResult(prefix, item, selected, selectedButton, correct) 
 }
 
 function nextListeningQuestion() {
-    listeningIndex = (listeningIndex + 1) % cutflListeningQuestions.length;
+    const pool = getListeningPool();
+    if (!pool.length) return;
+    listeningIndex = (listeningIndex + 1) % pool.length;
     renderListeningQuestion();
 }
 
@@ -190,12 +258,22 @@ function resetListeningExercise() {
 }
 
 function renderReadingQuestion() {
-    const item = cutflReadingQuestions[readingIndex];
+    const pool = getReadingPool();
+    const questionEl = document.getElementById('reading-question');
+    if (!pool.length) {
+        document.getElementById('reading-passage').innerText = '';
+        questionEl.innerText = '呢個難度暫時冇題目，試吓用 AI 生成，或者揀「全部」。';
+        document.getElementById('reading-options').innerHTML = '';
+        document.getElementById('reading-progress').innerText = '0 / 0';
+        return;
+    }
+    if (readingIndex >= pool.length) readingIndex = 0;
+    const item = pool[readingIndex];
     readingAnswered = false;
-    document.getElementById('reading-type').innerText = item.type;
-    document.getElementById('reading-progress').innerText = `${readingIndex + 1} / ${cutflReadingQuestions.length}`;
+    document.getElementById('reading-type').innerText = `${item.type} · ${levelOf(item)}`;
+    document.getElementById('reading-progress').innerText = `${readingIndex + 1} / ${pool.length}`;
     document.getElementById('reading-passage').innerText = item.passage;
-    document.getElementById('reading-question').innerText = item.question;
+    questionEl.innerText = item.question;
     document.getElementById('reading-feedback').classList.add('hidden');
     document.getElementById('reading-next-btn').classList.add('hidden');
     createAnswerButtons(document.getElementById('reading-options'), item.options, answerReadingQuestion);
@@ -204,17 +282,24 @@ function renderReadingQuestion() {
 function answerReadingQuestion(selected, selectedButton) {
     if (readingAnswered) return;
     readingAnswered = true;
-    const item = cutflReadingQuestions[readingIndex];
+    const pool = getReadingPool();
+    const item = pool[readingIndex];
     const correct = selected === item.answer;
     readingSessionAnswered += 1;
     if (correct) readingSessionCorrect += 1;
     recordCutflMultipleChoice('reading', correct);
+    if (typeof trackDailyActivity === 'function') trackDailyActivity('reading', correct);
+    if (!correct && typeof logError === 'function') {
+        logError({ skill: 'reading', type: item.type, passage: item.passage, question: item.question, options: item.options, answer: item.answer, chosen: item.options[selected], explanation: item.explanation });
+    }
     showCutflAnswerResult('reading', item, selected, selectedButton, correct);
     document.getElementById('reading-session-score').innerText = `${readingSessionCorrect} / ${readingSessionAnswered}`;
 }
 
 function nextReadingQuestion() {
-    readingIndex = (readingIndex + 1) % cutflReadingQuestions.length;
+    const pool = getReadingPool();
+    if (!pool.length) return;
+    readingIndex = (readingIndex + 1) % pool.length;
     renderReadingQuestion();
 }
 
@@ -269,8 +354,8 @@ async function evaluateWriting() {
         alert('請先寫至少 30 個字元的泰文答案。');
         return;
     }
-    if (!geminiKey) {
-        alert('請先在右下角 Thai AI Assistant 輸入 Gemini API Key。');
+    if (!localStorage.getItem('deepseek_api_key')) {
+        alert('請先在右下角 Thai AI Assistant 輸入 DeepSeek API Key。');
         toggleChat();
         return;
     }
@@ -280,7 +365,7 @@ async function evaluateWriting() {
     const scoreElement = document.getElementById('writing-score');
     const submitButton = document.getElementById('writing-submit-btn');
     card.classList.remove('hidden');
-    feedbackElement.innerHTML = '<div class="animate-pulse text-rose-600">Gemini 正在按 CU-TFL 能力要求評改...</div>';
+    feedbackElement.innerHTML = '<div class="animate-pulse text-rose-600">DeepSeek 正在按 CU-TFL 能力要求評改...</div>';
     scoreElement.innerText = '--/100';
     submitButton.disabled = true;
     submitButton.classList.add('opacity-50');
@@ -301,20 +386,8 @@ ${answer}
 下一步：給一項可立即練習的任務`;
 
     try {
-        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                contents: [{ role: 'user', parts: [{ text: instruction }] }],
-                generationConfig: { temperature: 0.2 }
-            })
-        });
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.error?.message || `Server returned ${response.status}`);
-        }
-        const data = await response.json();
-        const feedback = data.candidates?.[0]?.content?.parts?.map(part => part.text || '').join('').trim();
+        if (typeof callAiText !== 'function') throw new Error('AI 功能未載入');
+        const feedback = (await callAiText(instruction, 0.2)).trim();
         if (!feedback) throw new Error('AI 沒有傳回評語。');
         const scoreMatch = feedback.match(/練習分數[：:]\s*(\d{1,3})\s*\/\s*100/);
         const score = scoreMatch ? Math.min(100, Number(scoreMatch[1])) : null;
@@ -324,8 +397,10 @@ ${answer}
         progress.writing.attempted += 1;
         progress.writing.lastScore = score;
         saveCutflProgress(progress);
+        if (typeof trackDailyActivity === 'function') trackDailyActivity('writing');
     } catch (error) {
-        feedbackElement.innerText = `評改失敗：${error.message}`;
+        const friendly = typeof aiErrorMessage === 'function' ? aiErrorMessage(error) : error.message;
+        feedbackElement.innerText = `評改失敗：${friendly}`;
         feedbackElement.classList.add('text-rose-600');
     } finally {
         submitButton.disabled = false;

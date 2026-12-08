@@ -7,118 +7,31 @@ function showSection(sectionId) {
     const target = document.getElementById(sectionId);
     if (target) target.classList.remove('hidden');
     if (typeof updateCutflNavigation === 'function') updateCutflNavigation(sectionId);
+    if (sectionId === 'srs' && typeof renderSrsSession === 'function') renderSrsSession();
+    if (sectionId === 'review' && typeof startErrorReview === 'function') startErrorReview();
+    if (sectionId === 'news' && typeof autoLoadNews === 'function') autoLoadNews();
+    if (sectionId === 'explain' && typeof focusExplainInput === 'function') focusExplainInput();
 }
 
 // --- 3. AUDIO LOGIC ---
 let voices = [];
-let selectedVoiceName = localStorage.getItem('thai_tts_voice') || '';
-let ttsRate = parseFloat(localStorage.getItem('thai_tts_rate') || '0.6');
-if (!Number.isFinite(ttsRate)) ttsRate = 0.6;
-
-const PREFERRED_THAI_VOICES = ['premwadee', 'kanya', 'somsi', 'niramit', 'achara'];
-
-function isThaiVoice(v) {
-    return /th(-|_|$)|thai/i.test(`${v.lang} ${v.name}`);
+function loadVoices() { 
+    voices = window.speechSynthesis.getVoices(); 
 }
-
-function scoreThaiVoice(v) {
-    const name = v.name.toLowerCase();
-    if (PREFERRED_THAI_VOICES.some(n => name.includes(n))) return 100;
-    if (/female|woman|หญิง/.test(name)) return 80;
-    if (/pattara|male|man|ชาย/.test(name)) return 10;
-    return 50;
-}
-
-function pickThaiVoice() {
-    const thaiVoices = voices.filter(isThaiVoice);
-    if (selectedVoiceName) {
-        const chosen = voices.find(v => v.name === selectedVoiceName);
-        if (chosen) return chosen;
-    }
-    if (!thaiVoices.length) return null;
-    return [...thaiVoices].sort((a, b) => scoreThaiVoice(b) - scoreThaiVoice(a))[0];
-}
-
-function populateVoiceSelector() {
-    const select = document.getElementById('tts-voice-select');
-    const hint = document.getElementById('tts-voice-hint');
-    if (!select) return;
-
-    const thaiVoices = voices.filter(isThaiVoice);
-    const list = thaiVoices.length ? thaiVoices : voices;
-    const autoVoice = pickThaiVoice();
-    const current = selectedVoiceName || autoVoice?.name || '';
-
-    select.innerHTML = list.length
-        ? list.map(v => `<option value="${v.name.replace(/"/g, '&quot;')}">${v.name} (${v.lang})</option>`).join('')
-        : '<option value="">系統沒有可用語音</option>';
-
-    if (current && [...select.options].some(o => o.value === current)) {
-        select.value = current;
-        if (!selectedVoiceName) selectedVoiceName = current;
-    }
-
-    if (hint) {
-        const preferredAvailable = thaiVoices.some(v =>
-            PREFERRED_THAI_VOICES.some(name => v.name.toLowerCase().includes(name))
-        );
-        const voiceNames = thaiVoices.map(v => v.name).join('、');
-        if (!thaiVoices.length) {
-            hint.textContent = '未偵測到泰文語音。請到 Windows「設定 → 時間與語言 → 語言」加入ไทย，並開啟語音。';
-        } else if (!preferredAvailable) {
-            hint.textContent = `目前瀏覽器只提供：${voiceNames}。網頁無法自行加入女聲；請在 Windows 安裝泰文女聲後重新開啟瀏覽器。`;
-        } else {
-            hint.textContent = `已偵測到泰文女聲。可用聲線：${voiceNames}`;
-        }
-    }
-
-    const rateInput = document.getElementById('tts-rate');
-    const rateLabel = document.getElementById('tts-rate-label');
-    if (rateInput) rateInput.value = String(ttsRate);
-    if (rateLabel) rateLabel.textContent = ttsRate.toFixed(2);
-}
-
-function loadVoices() {
-    if (!('speechSynthesis' in window)) return;
-    voices = window.speechSynthesis.getVoices();
-    populateVoiceSelector();
-}
-
-function onTtsVoiceChange(name) {
-    selectedVoiceName = name;
-    localStorage.setItem('thai_tts_voice', name);
-}
-
-function onTtsRateChange(rate) {
-    ttsRate = parseFloat(rate);
-    if (!Number.isFinite(ttsRate)) ttsRate = 0.6;
-    localStorage.setItem('thai_tts_rate', String(ttsRate));
-    const rateLabel = document.getElementById('tts-rate-label');
-    if (rateLabel) rateLabel.textContent = ttsRate.toFixed(2);
-}
-
-function playAudio(text) {
-    if (!('speechSynthesis' in window) || !text) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'th-TH';
-    utterance.rate = ttsRate;
-    const voice = pickThaiVoice();
-    if (voice) {
-        utterance.voice = voice;
-        utterance.lang = voice.lang || 'th-TH';
-    }
-    window.speechSynthesis.speak(utterance);
-}
-
-function replayQuizAudio() {
-    const q = typeof quizQuestions !== 'undefined' ? quizQuestions[currentQuestionIndex] : null;
-    if (q?.target) playAudio(q.target);
-}
-
 if ('speechSynthesis' in window) {
     loadVoices();
     window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+function playAudio(text) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'th-TH';
+    utterance.rate = 0.8;
+    const thaiVoice = voices.find(v => v.lang.includes('TH'));
+    if (thaiVoice) utterance.voice = thaiVoice;
+    window.speechSynthesis.speak(utterance);
 }
 
 // --- 4. CARD CREATION ---
@@ -165,113 +78,21 @@ function createVowelCard(v) {
         </div>`;
 }
 
-function createVocabCard(item) {
-    return `
-        <div class="perspective-1000 h-48 vocab-card" data-thai="${item.thai}" data-trad="${item.traditional}" data-pron="${item.pronunciation}" data-cat="${item.category}" onclick="this.querySelector('.card-inner').classList.toggle('rotate-y-180')">
-            <div class="card-inner relative w-full h-full transition-transform duration-500 transform-style-3d cursor-pointer">
-                <div class="absolute inset-0 backface-hidden bg-white border-2 border-amber-100 rounded-2xl flex flex-col items-center justify-center p-4">
-                    <div class="thai-font text-4xl mb-2">${item.thai}</div>
-                    <div class="text-xs text-slate-400 uppercase font-bold">${item.category}</div>
-                </div>
-                <div class="absolute inset-0 backface-hidden bg-amber-50 border-2 border-amber-200 rounded-2xl flex flex-col items-center justify-center p-4 rotate-y-180">
-                    <div class="text-2xl font-bold text-amber-800 mb-1">${item.traditional}</div>
-                    <div class="text-sm text-slate-600">${item.pronunciation}</div>
-                    <button onclick="event.stopPropagation(); playAudio('${item.thai}')" class="mt-2 p-2 bg-white rounded-full shadow-sm">🔊</button>
-                </div>
-            </div>
-        </div>`;
-}
-
-// --- 5. DATA LOADING & FILTERING ---
-let vocabularyData = [];
-let activeCategory = 'All';
-let cachedVocabCards = [];
-
+// --- 5. DATA LOADING ---
 function loadVocabulary() {
-    // Load from the global vocabularyDataList defined in vocabulary.js
-    if (typeof vocabularyDataList !== 'undefined') {
-        vocabularyData = vocabularyDataList;
-        initCategoryChips();
-        initQuizCategoryDropdown();
-        renderVocab();
-    } else {
+    if (typeof vocabularyDataList === 'undefined') {
         console.error("vocabularyDataList not found. Make sure vocabulary.js is loaded.");
-        const grid = document.getElementById('vocab-grid');
-        if (grid) grid.innerHTML = '<p class="col-span-full text-center text-red-500">Error: Vocabulary data file not found.</p>';
+        return;
     }
-}
-
-function filterVocab() {
-    const query = (document.getElementById('vocab-search').value || "").toLowerCase().trim();
-    let visibleCount = 0;
-    
-    for (let i = 0; i < cachedVocabCards.length; i++) {
-        const card = cachedVocabCards[i];
-        const matchSearch = !query || 
-                            card.thai.includes(query) || 
-                            card.trad.includes(query) || 
-                            card.pron.includes(query);
-        const matchCat = activeCategory === 'All' || card.cat === activeCategory;
-        const isVisible = matchSearch && matchCat;
-        
-        card.element.classList.toggle('hidden', !isVisible);
-        if (isVisible) {
-            visibleCount++;
-        }
-    }
-    
-    // Update count display
-    const countDisplay = document.getElementById('vocab-count-display');
-    if (countDisplay) {
-        countDisplay.innerText = `Showing ${visibleCount} of ${vocabularyData.length} words`;
-    }
-}
-
-function renderVocab() {
-    const grid = document.getElementById('vocab-grid');
-    if (!grid) return;
-    grid.innerHTML = vocabularyData.map(item => createVocabCard(item)).join('');
-    
-    // Cache the card elements and their search terms for high performance
-    cachedVocabCards = Array.from(grid.querySelectorAll('.vocab-card')).map(card => ({
-        element: card,
-        thai: card.dataset.thai.toLowerCase(),
-        trad: card.dataset.trad.toLowerCase(),
-        pron: card.dataset.pron.toLowerCase(),
-        cat: card.dataset.cat
-    }));
-    
-    filterVocab();
-}
-
-function initCategoryChips() {
-    const container = document.getElementById('category-chips');
-    if (!container) return;
-    const cats = ['All', ...new Set(vocabularyData.map(i => i.category))];
-    container.innerHTML = cats.map(c => `
-        <button onclick="activeCategory='${c}'; filterVocab(); updateChipStyles(this)" class="category-chip px-4 py-1 border rounded-full text-sm transition ${c === 'All' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-amber-600 border-amber-200'}">
-            ${c}
-        </button>`).join('');
+    initQuizCategoryDropdown();
 }
 
 function initQuizCategoryDropdown() {
-    if (typeof vocabularyDataList === 'undefined') return;
+    const select = document.getElementById('quiz-vocab-category');
+    if (!select || typeof vocabularyDataList === 'undefined') return;
     const cats = [...new Set(vocabularyDataList.map(i => i.category))].sort();
-    ['quiz-vocab-category', 'quiz-listening-category'].forEach(id => {
-        const select = document.getElementById(id);
-        if (!select) return;
-        select.innerHTML = `<option value="All">All Categories (所有類別 - ${vocabularyDataList.length} 字)</option>` +
-            cats.map(c => `<option value="${c}">${c}</option>`).join('');
-    });
-}
-
-function updateChipStyles(activeBtn) {
-    document.querySelectorAll('.category-chip').forEach(btn => {
-        btn.classList.remove('bg-amber-500', 'text-white', 'border-amber-500');
-        btn.classList.add('bg-white', 'text-amber-600', 'border-amber-200');
-    });
-    activeBtn.classList.add('bg-amber-500', 'text-white', 'border-amber-500');
-    activeBtn.classList.remove('bg-white', 'text-amber-600', 'border-amber-200');
+    select.innerHTML = `<option value="All">All Categories (所有類別 - ${vocabularyDataList.length} 字)</option>` + 
+        cats.map(c => `<option value="${c}">${c}</option>`).join('');
 }
 
 // --- 6. INITIALIZATION ---
@@ -298,7 +119,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Tone Calculator initialization
     initToneCalculator();
-    loadVoices();
 
     // Speaking practice initialization
     newSpeakingPrompt();
@@ -454,7 +274,6 @@ function importNotes(input) {
 
 // --- 7. CHAT & LLM LOGIC ---
 
-let geminiKey = localStorage.getItem('gemini_api_key');
 const chatHistory = [];
 
 function toggleChat() {
@@ -471,7 +290,9 @@ function checkApiKey() {
 
     if (!apiSetup || !chatMessages || !chatInputArea) return;
 
-    if (geminiKey) {
+    if (typeof readDeepSeekKey === 'function') readDeepSeekKey();
+
+    if (localStorage.getItem('deepseek_api_key')) {
         apiSetup.classList.add('hidden');
         chatMessages.classList.remove('hidden');
         chatInputArea.classList.remove('hidden');
@@ -483,12 +304,13 @@ function checkApiKey() {
 }
 
 function saveApiKey() {
-    const input = document.getElementById('api-key-input');
-    if (input && input.value.trim()) {
-        geminiKey = input.value.trim();
-        localStorage.setItem('gemini_api_key', geminiKey);
-        checkApiKey();
-    }
+    const dInput = document.getElementById('deepseek-key-input-main');
+    const key = dInput?.value.trim();
+    if (!key) return;
+    localStorage.setItem('deepseek_api_key', key);
+    localStorage.removeItem('gemini_api_key');
+    localStorage.removeItem('gemini_region_blocked');
+    checkApiKey();
 }
 
 async function sendMessage() {
@@ -505,32 +327,29 @@ async function sendMessage() {
 
     chatHistory.push({ role: "user", parts: [{ text: message }] });
 
+    const SYSTEM = "You are a helpful Thai language tutor. The user is a beginner studying for a professional Thai exam (CU-TFL). Explain grammar, words, and tones clearly in Cantonese (using Traditional Chinese characters). Use Thai script where helpful.";
+    const deepseekKey = localStorage.getItem('deepseek_api_key');
+
     try {
-        const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=' + geminiKey;
-
-        const response = await fetch(url, {
+        if (!deepseekKey) throw new Error('NO_API_KEY');
+        const messages = [{ role: "system", content: SYSTEM }]
+            .concat(chatHistory.map(m => ({
+                role: m.role === 'model' ? 'assistant' : 'user',
+                content: (m.parts || []).map(p => p.text || '').join('')
+            })));
+        const response = await fetch('https://api.deepseek.com/chat/completions', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                systemInstruction: {
-                    parts: [{ text: "You are a helpful Thai language tutor. The user is a beginner studying for a professional Thai exam (CU-TFL). Explain grammar, words, and tones clearly in Cantonese (using Traditional Chinese characters). Use Thai script where helpful." }]
-                },
-                contents: chatHistory
-            })
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${deepseekKey}` },
+            body: JSON.stringify({ model: 'deepseek-flash', messages })
         });
-
         if (!response.ok) {
             const errorData = await response.json().catch(() => ({}));
-            console.error('Gemini API Error:', response.status, errorData);
-            throw new Error(errorData.error?.message || `Server returned ${response.status}`);
+            throw new Error(errorData.error?.message || `DeepSeek ${response.status}`);
         }
-
         const data = await response.json();
-
-        const assistantMessage = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        const assistantMessage = data.choices?.[0]?.message?.content;
 
         if (!assistantMessage) {
-            console.error('Unexpected response:', data);
             throw new Error("No response from AI. The model may have filtered the content.");
         }
 
@@ -545,7 +364,10 @@ async function sendMessage() {
         chatHistory.pop();
         const loadingEl = document.getElementById(loadingId);
         if (loadingEl) {
-            loadingEl.innerText = "Error: " + error.message;
+            const msg = error.message === 'NO_API_KEY'
+                ? '請先貼上 DeepSeek API key。'
+                : error.message;
+            loadingEl.innerText = "Error: " + msg;
             loadingEl.classList.add('bg-red-100', 'text-red-800');
         }
     }
@@ -850,44 +672,50 @@ const speakingPrompts = {
             trad: "目前我的工作與……有關，主要職責是……"
         }
     ],
-    qa: [
-        {
-            question: "ถ้าคุณมีเวลาว่างเพิ่มขึ้นวันละหนึ่งชั่วโมง คุณจะใช้เวลานั้นทำอะไร",
-            hint: "選一件事，解釋原因及實行方法。建議回答 1–2 分鐘。",
-            thai: "ถ้าผมมีเวลาว่างเพิ่มขึ้น ผมจะ... เนื่องจาก...",
-            trad: "如果我每天多一小時空閒時間，我會……因為……"
-        },
-        {
-            question: "คุณคิดว่าการเรียนออนไลน์มีข้อดีและข้อเสียอย่างไร",
-            hint: "至少各說一個優點和缺點，再作簡短總結。",
-            thai: "ในความคิดของผม การเรียนออนไลน์มีข้อดีคือ... อย่างไรก็ตาม...",
-            trad: "我認為網上學習的優點是……然而……"
-        },
-        {
-            question: "สถานที่ใดในเมืองของคุณที่คุณอยากแนะนำให้คนไทยไปเที่ยว เพราะอะไร",
-            hint: "描述地點、特色、交通及推薦原因。",
-            thai: "สถานที่ที่ผมอยากแนะนำคือ... เพราะที่นั่น...",
-            trad: "我想推薦的地方是……因為那裡……"
-        }
-    ],
-    opinion: [
+    presentation: [
         {
             question: "รัฐบาลควรสนับสนุนให้ประชาชนใช้ระบบขนส่งสาธารณะมากขึ้นหรือไม่",
-            hint: "清楚表明立場，提出兩個理由、一個例子及結論。建議回答 2–3 分鐘。",
+            hint: "個人報告：清楚表明立場，兩個理由＋一個例子＋結論。考官會就內容追問。建議 2–3 分鐘。",
             thai: "ผมเห็นด้วยว่ารัฐบาลควร... เหตุผลประการแรกคือ...",
             trad: "我同意政府應該……第一個理由是……"
         },
         {
             question: "สื่อสังคมออนไลน์มีผลดีหรือผลเสียต่อคนรุ่นใหม่มากกว่ากัน",
-            hint: "比較正反影響，提出例子並總結個人看法。",
+            hint: "個人報告：比較正反影響，提出例子並總結個人看法。",
             thai: "สื่อสังคมออนไลน์มีทั้งข้อดีและข้อเสีย แต่ผมคิดว่า...",
             trad: "社交媒體有利亦有弊，但我認為……"
         },
         {
             question: "การรักษาสมดุลระหว่างงานกับชีวิตสำคัญอย่างไร",
-            hint: "說明重要性、現實困難及可行方法。",
+            hint: "個人報告：說明重要性、現實困難及可行方法。",
             thai: "การรักษาสมดุลระหว่างงานกับชีวิตสำคัญ เพราะว่า...",
             trad: "工作與生活的平衡很重要，因為……"
+        },
+        {
+            question: "คนรุ่นใหม่ควรเรียนภาษาที่สามนอกเหนือจากภาษาแม่และภาษาอังกฤษหรือไม่",
+            hint: "個人報告：表明立場，連繫到工作或生活經驗，提出兩至三個理由。",
+            thai: "ในความคิดของผม การเรียนภาษาที่สาม... ยกตัวอย่างเช่น...",
+            trad: "我認為學習第三語言……例如……"
+        }
+    ],
+    interview: [
+        {
+            question: "สัมภาษณ์ผู้สอบเกี่ยวกับ \"วัฒนธรรมการทำงานในประเทศไทย\" แล้วสรุปสิ่งที่ได้เรียนรู้",
+            hint: "訪問考官：你要主導對話，預備至少 3 條問題（例：加班文化、上下級關係、請假習慣），最後用 1 分鐘總結重點。全程 3–4 分鐘。",
+            thai: "คำถามแรกของผมคือ คนไทยมองเรื่องการทำงานล่วงเวลาอย่างไรครับ...",
+            trad: "我的第一條問題是：泰國人怎樣看加班文化……"
+        },
+        {
+            question: "สัมภาษณ์ผู้สอบเกี่ยวกับ \"เทศกาลและวันสำคัญของไทย\" แล้วสรุปประเด็นที่น่าสนใจที่สุด",
+            hint: "訪問考官：至少 3 條問題（例：最喜歡的節日、傳統習俗、年輕人態度轉變），最後總結最有意思的一點。",
+            thai: "ผมอยากทราบว่าเทศกาลที่คุณชอบที่สุดคือเทศกาลอะไร เพราะอะไรครับ...",
+            trad: "我想知道你最喜歡的節日是哪一個，為甚麼……"
+        },
+        {
+            question: "สัมภาษณ์ผู้สอบเกี่ยวกับ \"การเรียนภาษาต่างประเทศ\" แล้วสรุปคำแนะนำที่ได้รับ",
+            hint: "訪問考官：至少 3 條問題（例：學過哪些語言、最大困難、給初學者的建議），最後總結對方建議。",
+            thai: "ในการเรียนภาษาต่างประเทศ คุณคิดว่าอุปสรรคที่ใหญ่ที่สุดคืออะไรครับ...",
+            trad: "在學習外語方面，你認為最大的障礙是甚麼……"
         }
     ]
 };
@@ -899,6 +727,8 @@ let speakingChunks = [];
 let speakingTimer = null;
 let speakingStartedAt = 0;
 let speakingPlaybackUrl = null;
+let speakingRecognition = null;
+let speakingTranscript = '';
 
 function newSpeakingPrompt() {
     const scenario = document.getElementById('speaking-scenario')?.value || 'conversation';
@@ -944,8 +774,8 @@ async function startSpeakingRecording() {
         alert("請先輸入要練習的泰文句子。");
         return;
     }
-    if (!geminiKey) {
-        alert("請先在右下角 Thai AI Assistant 輸入 Gemini API Key。");
+    if (!localStorage.getItem('deepseek_api_key')) {
+        alert("請先在右下角 Thai AI Assistant 輸入 DeepSeek API Key。");
         toggleChat();
         return;
     }
@@ -968,11 +798,12 @@ async function startSpeakingRecording() {
         });
         speakingRecorder.addEventListener('stop', handleSpeakingRecording);
         speakingRecorder.start();
+        startSpeakingRecognition();
         speakingStartedAt = Date.now();
         setSpeakingRecorderState(true, "🔴 錄音中 0:00｜請用泰文完整回答");
 
         const stage = document.getElementById('speaking-scenario')?.value || 'conversation';
-        const maxSeconds = stage === 'opinion' ? 180 : stage === 'qa' ? 120 : 90;
+        const maxSeconds = stage === 'interview' ? 240 : stage === 'presentation' ? 180 : 120;
         speakingTimer = setInterval(() => {
             const elapsed = Math.floor((Date.now() - speakingStartedAt) / 1000);
             const statusEl = document.getElementById('speaking-recorder-status');
@@ -983,6 +814,7 @@ async function startSpeakingRecording() {
         }, 1000);
     } catch (error) {
         console.error('Microphone Error:', error);
+        speakingRecognition = null;
         speakingStream?.getTracks().forEach(track => track.stop());
         speakingStream = null;
         setSpeakingRecorderState(false, "無法使用咪高峰，請檢查瀏覽器權限後再試。");
@@ -1014,19 +846,85 @@ async function handleSpeakingRecording() {
         setSpeakingRecorderState(false, "錄音沒有內容，請再試一次。");
         return;
     }
-    await analyzeSpeakingAudio(audioBlob);
+    const transcript = await finishSpeakingRecognition();
+    if (!transcript) {
+        showSpeakingTranscriptPrompt("瀏覽器聽唔清泰文。錄音可以喺上面回聽，請打低你講過嘅內容，再交俾 DeepSeek 分析。");
+        setSpeakingRecorderState(false, "未辨識到泰文，請打低講稿再分析。");
+        return;
+    }
+    await analyzeSpeakingTranscript(transcript);
 }
 
-function blobToBase64(blob) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(String(reader.result).split(',')[1]);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
+function startSpeakingRecognition() {
+    speakingTranscript = '';
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    const rec = new SR();
+    rec.lang = 'th-TH';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onresult = (event) => {
+        let text = '';
+        for (let i = 0; i < event.results.length; i++) text += event.results[i][0].transcript;
+        speakingTranscript = text.trim();
+    };
+    rec.onend = () => {
+        if (speakingRecognition === rec && speakingRecorder && speakingRecorder.state === 'recording') {
+            try { rec.start(); } catch (e) { /* browser ended the session */ }
+        }
+    };
+    try {
+        rec.start();
+        speakingRecognition = rec;
+    } catch (e) {
+        speakingRecognition = null;
+    }
+}
+
+function finishSpeakingRecognition() {
+    return new Promise((resolve) => {
+        const rec = speakingRecognition;
+        speakingRecognition = null;
+        if (!rec) {
+            resolve(speakingTranscript.trim());
+            return;
+        }
+        let settled = false;
+        const done = () => {
+            if (settled) return;
+            settled = true;
+            resolve(speakingTranscript.trim());
+        };
+        rec.onend = done;
+        try { rec.stop(); } catch (e) { done(); }
+        setTimeout(done, 800);
     });
 }
 
-async function analyzeSpeakingAudio(audioBlob) {
+function showSpeakingTranscriptPrompt(message) {
+    const feedbackCard = document.getElementById('speaking-feedback-card');
+    const feedbackEl = document.getElementById('speaking-feedback');
+    const scoreEl = document.getElementById('speaking-score');
+    feedbackCard?.classList.remove('hidden');
+    if (scoreEl) scoreEl.innerText = "--/100";
+    if (feedbackEl) {
+        feedbackEl.innerHTML = `
+            <p class="text-slate-600 mb-2">${escapeSpeakingHtml(message)}</p>
+            <textarea id="speaking-transcript-input" rows="4" class="w-full p-3 border rounded-xl text-sm thai-font" placeholder="打低你剛才講嘅泰文…"></textarea>
+            <button onclick="submitSpeakingTranscript()" class="mt-2 px-4 py-2 bg-teal-600 text-white rounded-xl text-xs font-bold">用呢段文字分析</button>`;
+    }
+}
+
+function submitSpeakingTranscript() {
+    const text = document.getElementById('speaking-transcript-input')?.value.trim() || '';
+    if (text.length < 2) {
+        alert('請先打低你講過嘅內容。');
+        return;
+    }
+    analyzeSpeakingTranscript(text);
+}
+
+async function analyzeSpeakingTranscript(transcript) {
     const target = document.getElementById('speaking-target')?.value.trim() || "";
     const examQuestion = document.getElementById('speaking-question')?.innerText.trim() || "";
     const scenarioSelect = document.getElementById('speaking-scenario');
@@ -1036,56 +934,40 @@ async function analyzeSpeakingAudio(audioBlob) {
     const scoreEl = document.getElementById('speaking-score');
 
     feedbackCard?.classList.remove('hidden');
-    if (feedbackEl) feedbackEl.innerHTML = '<div class="animate-pulse text-teal-600">Gemini 正在聆聽及分析發音...</div>';
+    if (feedbackEl) feedbackEl.innerHTML = '<div class="animate-pulse text-teal-600">DeepSeek 正在根據講稿分析...</div>';
     if (scoreEl) scoreEl.innerText = "--/100";
-    setSpeakingRecorderState(false, "AI 正在分析你的錄音...");
+    setSpeakingRecorderState(false, "AI 正在分析你的講稿...");
 
     try {
-        const base64Audio = await blobToBase64(audioBlob);
-        const normalizedMimeType = (audioBlob.type || 'audio/webm').split(';')[0];
-        const prompt = `你是一位專業泰語發音教練，學生母語是廣東話。
+        if (typeof callAiText !== 'function') throw new Error('AI 功能未載入');
+        const stageKey = scenarioSelect?.value || 'conversation';
+        const stageFocus = {
+            conversation: '此階段重點：自然對答、禮貌用語（ครับ/ค่ะ）、能否延展答案而非單句回應。',
+            presentation: '此階段重點：立場是否清晰、理由與例子的組織、連接詞使用（เพราะว่า, อย่างไรก็ตาม, สรุปแล้ว）、內容深度。',
+            interview: '此階段重點：學生有沒有真正主導訪問（至少提出 3 條不同角度的問題）、跟進追問能力，以及最後總結是否準確完整。請特別評估提問的多樣性和總結部分。'
+        };
+        const prompt = `你是一位專業泰語口試教練及 CU-TFL 口試訓練員，學生母語是廣東話。
 練習情境：${scenario}
+${stageFocus[stageKey] || ''}
 口試題目：${examQuestion}
 學生可參考的起句：${target}
 
-請仔細聆聽錄音，評估學生是否用泰文完整回答題目。只根據實際聽到的內容提供具體而友善的繁體中文回饋，不要假裝能確定錄音中無法判斷的細節，也不要聲稱這是官方 CU-TFL 分數。
+以下是瀏覽器語音辨識或學生自己打低的講稿，不是原始錄音，可能有錯字：
+${transcript}
+
+請只根據這段講稿評估內容、切題、文法同組織。發音部分只可以指出講稿入面常見嘅粵語人士問題，唔好假裝你聽過聲調或錄音。不要聲稱這是官方 CU-TFL 分數。
 請嚴格使用以下格式：
 總分：0至100之間的整數/100
-辨識結果：你實際聽到的泰文；如不清楚請明言
+辨識結果：引用講稿，並指出明顯唔自然或可能辨識錯嘅地方
 內容與切題：評論答案是否完整、有理由和例子
-流暢與組織：評論停頓、連接詞及表達次序
-發音：指出讀音、母音長短、尾音或聲調問題
+流暢與組織：評論連接詞及表達次序
+用詞與文法：指出文法、用詞或禮貌用語問題
 三個優先改善：用簡潔條列列出
 自然示範：提供一個更自然、更完整的泰文示範答案
 再試提示：一句最重要的改善提示`;
 
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                contents: [{
-                    role: "user",
-                    parts: [
-                        { text: prompt },
-                        { inlineData: { mimeType: normalizedMimeType, data: base64Audio } }
-                    ]
-                }],
-                generationConfig: { temperature: 0.2 }
-            })
-        });
-
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.error?.message || `Server returned ${response.status}`);
-        }
-
-        const data = await response.json();
-        const feedback = data.candidates?.[0]?.content?.parts
-            ?.map(part => part.text || "")
-            .join("")
-            .trim();
-        if (!feedback) throw new Error("AI 沒有傳回分析結果，請再錄一次。");
+        const feedback = (await callAiText(prompt, 0.2)).trim();
+        if (!feedback) throw new Error("AI 沒有傳回分析結果，請再試一次。");
 
         const scoreMatch = feedback.match(/總分[：:]\s*(\d{1,3})\s*\/\s*100/i);
         const score = scoreMatch ? Math.min(100, Number(scoreMatch[1])) : null;
@@ -1098,9 +980,11 @@ async function analyzeSpeakingAudio(audioBlob) {
             progress.speaking.attempted += 1;
             saveCutflProgress(progress);
         }
+        if (typeof trackDailyActivity === 'function') trackDailyActivity('speaking');
     } catch (error) {
         console.error('Speaking Analysis Error:', error);
-        if (feedbackEl) feedbackEl.innerHTML = `<span class="text-rose-600">分析失敗：${escapeSpeakingHtml(error.message)}</span>`;
+        const msg = typeof aiErrorMessage === 'function' ? aiErrorMessage(error) : error.message;
+        if (feedbackEl) feedbackEl.innerHTML = `<span class="text-rose-600">分析失敗：${escapeSpeakingHtml(msg)}</span>`;
         setSpeakingRecorderState(false, "分析失敗，請檢查 API Key 或網絡後再試。");
     }
 }
@@ -1157,7 +1041,7 @@ function clearSpeakingHistory() {
 
 // --- 11. ACTIVE RECALL PRACTICE QUIZ LOGIC ---
 
-let currentQuizType = ""; // 'consonant', 'vocab', 'listening', 'tone'
+let currentQuizType = ""; // 'consonant', 'vocab', 'tone'
 let quizQuestions = [];
 let currentQuestionIndex = 0;
 let quizScore = 0;
@@ -1175,8 +1059,6 @@ function startQuiz(type) {
         generateConsonantQuestions();
     } else if (type === 'vocab') {
         generateVocabQuestions();
-    } else if (type === 'listening') {
-        generateListeningQuestions();
     } else if (type === 'tone') {
         generateToneQuestions();
     }
@@ -1230,61 +1112,15 @@ function generateVocabQuestions() {
         
         // Combine and shuffle choices
         const choices = [item.traditional, ...incorrect].sort(() => 0.5 - Math.random());
-        const pron = item.pronunciation ? ` (${item.pronunciation})` : '';
 
         return {
             type: "vocab",
             target: item.thai,
             pronunciation: item.pronunciation,
-            question: `詞彙 <strong class="text-rose-600 font-mono text-4xl block my-2">${item.thai}</strong>${pron} 的中文翻譯是什麼？`,
+            question: `詞彙 <strong class="text-rose-600 font-mono text-4xl block my-2">${item.thai}</strong> (${item.pronunciation}) 的中文翻譯是什麼？`,
             correctAnswer: item.traditional,
             choices: choices,
-            explanation: `${item.thai}${pron} 的意思就是「${item.traditional}」。`
-        };
-    });
-}
-
-function getUniqueMeaningChoices(item, sourceList) {
-    const preferredPool = sourceList.filter(v =>
-        v.thai !== item.thai && v.traditional !== item.traditional
-    );
-    const fallbackPool = vocabularyDataList.filter(v =>
-        v.thai !== item.thai && v.traditional !== item.traditional
-    );
-    const pool = preferredPool.length >= 3 ? preferredPool : fallbackPool;
-    const incorrect = [];
-
-    for (const candidate of [...pool].sort(() => 0.5 - Math.random())) {
-        if (!incorrect.includes(candidate.traditional)) {
-            incorrect.push(candidate.traditional);
-        }
-        if (incorrect.length === 3) break;
-    }
-
-    return [item.traditional, ...incorrect].sort(() => 0.5 - Math.random());
-}
-
-function generateListeningQuestions() {
-    if (typeof vocabularyDataList === 'undefined' || vocabularyDataList.length === 0) return;
-
-    const selectedCategory = document.getElementById('quiz-listening-category')?.value || 'All';
-    const filteredList = selectedCategory === 'All'
-        ? vocabularyDataList
-        : vocabularyDataList.filter(v => v.category === selectedCategory);
-    const eligible = filteredList.filter(v => v.thai && v.traditional);
-    const shuffled = [...eligible].sort(() => 0.5 - Math.random());
-
-    quizQuestions = shuffled.slice(0, Math.min(10, shuffled.length)).map(item => {
-        const sameCategory = vocabularyDataList.filter(v => v.category === item.category);
-        const pron = item.pronunciation ? ` (${item.pronunciation})` : '';
-        return {
-            type: 'listening',
-            target: item.thai,
-            pronunciation: item.pronunciation,
-            question: '聽清楚泰文語音，揀出正確嘅中文意思。',
-            correctAnswer: item.traditional,
-            choices: getUniqueMeaningChoices(item, sameCategory),
-            explanation: `你聽到的是 <strong class="thai-font text-lg">${item.thai}</strong>${pron}，意思是「${item.traditional}」。`
+            explanation: `${item.thai} (${item.pronunciation}) 的意思就是「${item.traditional}」。`
         };
     });
 }
@@ -1425,8 +1261,6 @@ function showQuestion() {
     const targetEl = document.getElementById('quiz-target-character');
     const typeLabel = document.getElementById('quiz-type-label');
     const questionText = document.getElementById('quiz-question-text');
-    const replayButton = document.getElementById('quiz-replay-audio');
-    if (replayButton) replayButton.classList.toggle('hidden', q.type === 'tone');
 
     if (q.type === 'consonant') {
         typeLabel.innerText = "CONSONANT CLASS (子音字母分類)";
@@ -1438,11 +1272,6 @@ function showQuestion() {
         targetEl.innerText = q.target;
         targetEl.classList.remove('hidden');
         questionText.innerHTML = q.question;
-    } else if (q.type === 'listening') {
-        typeLabel.innerText = "LISTENING CHALLENGE (聽力辨字)";
-        targetEl.innerText = "🎧";
-        targetEl.classList.remove('hidden');
-        questionText.innerHTML = q.question;
     } else if (q.type === 'tone') {
         typeLabel.innerText = "TONE RULES MASTER (聲調判定規則)";
         targetEl.innerText = q.target;
@@ -1451,23 +1280,17 @@ function showQuestion() {
     }
 
     // Play TTS audio of the target character/word automatically if possible!
-    if (q.type === 'vocab' || q.type === 'listening' || q.type === 'consonant') {
+    if (q.type === 'vocab' || q.type === 'consonant') {
         playAudio(q.target);
     }
 
     // Render Option Buttons
     const optionsGrid = document.getElementById('quiz-options');
-    optionsGrid.innerHTML = q.choices.map((choice, index) => {
-        return `<button onclick="submitAnswerByIndex(${index})" class="quiz-option-btn w-full p-4 border-2 border-slate-100 hover:border-violet-500 hover:bg-violet-50 text-left font-bold text-slate-700 rounded-2xl transition duration-200">
+    optionsGrid.innerHTML = q.choices.map(choice => {
+        return `<button onclick="submitAnswer('${choice.replace(/'/g, "\\'")}')" class="quiz-option-btn w-full p-4 border-2 border-slate-100 hover:border-violet-500 hover:bg-violet-50 text-left font-bold text-slate-700 rounded-2xl transition duration-200">
             ${choice}
         </button>`;
     }).join('');
-}
-
-function submitAnswerByIndex(index) {
-    const q = quizQuestions[currentQuestionIndex];
-    if (!q || index < 0 || index >= q.choices.length) return;
-    submitAnswer(q.choices[index]);
 }
 
 function submitAnswer(selected) {
@@ -1480,6 +1303,20 @@ function submitAnswer(selected) {
     if (isCorrect) {
         quizScore++;
         document.getElementById('quiz-score-badge').innerText = `Score: ${quizScore}`;
+    } else {
+        if (typeof logError === 'function') {
+            const strip = s => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            logError({
+                skill: 'quiz',
+                type: q.type === 'vocab' ? '字彙測驗' : q.type === 'consonant' ? '輔音測驗' : '測驗',
+                question: strip(q.question),
+                options: q.choices,
+                answer: q.choices.indexOf(q.correctAnswer),
+                chosen: selected,
+                explanation: strip(q.explanation)
+            });
+        }
+        if (q.type === 'vocab' && q.target && typeof srsAddWord === 'function') srsAddWord(q.target);
     }
 
     // Style feedback area

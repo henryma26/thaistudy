@@ -16,25 +16,6 @@
         .thai-modern {
             font-family: 'Noto Sans Thai', sans-serif;
         }
-        /* Flashcard Flip Animation */
-        .perspective-1000 {
-            perspective: 1000px;
-        }
-        .card-inner {
-            position: relative;
-            width: 100%;
-            height: 100%;
-            text-align: center;
-            transition: transform 0.6s;
-            transform-style: preserve-3d;
-        }
-        .rotate-y-180 {
-            transform: rotateY(180deg);
-        }
-        .backface-hidden {
-            backface-visibility: hidden;
-            -webkit-backface-visibility: hidden;
-        }
         /* Chat Widget Styles */
         #chat-window {
             transition: transform 0.3s ease, opacity 0.3s ease;
@@ -73,32 +54,63 @@
             <button data-section="reading" onclick="showSection('reading')" class="cutfl-nav whitespace-nowrap px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-bold">📖 閱讀</button>
             <button data-section="writing" onclick="showSection('writing')" class="cutfl-nav whitespace-nowrap px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-bold">✍️ 寫作</button>
             <button data-section="quiz" onclick="showSection('quiz')" class="cutfl-nav whitespace-nowrap px-4 py-2 text-violet-700 bg-violet-50 hover:bg-violet-100 rounded-xl text-sm font-bold">🎯 Multiple Choice</button>
-            <button data-section="vocabulary" onclick="showSection('vocabulary')" class="cutfl-nav whitespace-nowrap px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-bold">字庫</button>
+            <button data-section="srs" onclick="showSection('srs')" class="cutfl-nav whitespace-nowrap px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-bold">📇 生字重溫</button>
+            <button data-section="review" onclick="showSection('review')" class="cutfl-nav whitespace-nowrap px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-bold">🩹 錯題</button>
+            <button data-section="news" onclick="showSection('news')" class="cutfl-nav whitespace-nowrap px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-bold">📰 新聞教室</button>
+            <button data-section="explain" onclick="showSection('explain')" class="cutfl-nav whitespace-nowrap px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-bold">💬 句子拆解</button>
         </div>
     </nav>
 
     <div id="app" class="max-w-6xl mx-auto px-4 py-8">
 
         <section id="dashboard" class="section">
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
                 <div class="lg:col-span-2 bg-gradient-to-br from-cyan-700 to-blue-900 text-white rounded-3xl p-7 shadow-lg">
-                    <div class="text-xs font-bold tracking-widest text-cyan-200 uppercase">Today's mission</div>
-                    <h2 class="text-2xl sm:text-3xl font-black mt-2">今日 30 分鐘：輸入、輸出、再檢討</h2>
-                    <p class="text-cyan-50/80 mt-3">聽力 10 分鐘 · 閱讀 10 分鐘 · 口說或寫作 10 分鐘</p>
+                    <div class="flex justify-between items-start gap-3">
+                        <div>
+                            <div class="text-xs font-bold tracking-widest text-cyan-200 uppercase">Current phase</div>
+                            <h2 id="phase-name" class="text-2xl sm:text-3xl font-black mt-2">載入中...</h2>
+                            <p id="phase-desc" class="text-cyan-50/80 mt-2 text-sm"></p>
+                        </div>
+                        <span id="phase-week" class="text-xs bg-white/10 px-3 py-1 rounded-full whitespace-nowrap"></span>
+                    </div>
+                    <div class="flex gap-1 mt-5">
+                        <div class="h-2 flex-1 rounded-full bg-white/15 overflow-hidden"><div id="phase-pip-1" class="h-2 rounded-full bg-cyan-300 transition-all" style="width:0%"></div></div>
+                        <div class="h-2 flex-1 rounded-full bg-white/15 overflow-hidden"><div id="phase-pip-2" class="h-2 rounded-full bg-cyan-300 transition-all" style="width:0%"></div></div>
+                        <div class="h-2 flex-1 rounded-full bg-white/15 overflow-hidden"><div id="phase-pip-3" class="h-2 rounded-full bg-cyan-300 transition-all" style="width:0%"></div></div>
+                    </div>
                     <div class="flex flex-wrap gap-3 mt-6">
-                        <button onclick="showSection('listening')" class="px-5 py-3 bg-white text-blue-900 rounded-xl font-bold">開始聽力題</button>
-                        <button onclick="showSection('quiz'); startQuiz('vocab')" class="px-5 py-3 bg-white/10 border border-white/20 rounded-xl font-bold">做詞彙 MC</button>
+                        <button onclick="showSection('listening')" class="px-5 py-3 bg-white text-blue-900 rounded-xl font-bold">開始今日訓練</button>
+                        <button onclick="showSection('srs')" class="px-5 py-3 bg-white/10 border border-white/20 rounded-xl font-bold">生字重溫</button>
+                        <button onclick="showSection('quiz'); startQuiz('vocab')" class="px-5 py-3 bg-white/10 border border-white/20 rounded-xl font-bold">詞彙 MC</button>
                     </div>
                 </div>
                 <div class="bg-white rounded-3xl border p-6">
-                    <div class="text-xs font-bold text-slate-400 uppercase tracking-wider">官方考試結構</div>
-                    <div class="mt-4 space-y-3 text-sm">
-                        <div class="flex justify-between"><span>🎧 聽力</span><strong>60 分鐘 · 選擇題</strong></div>
-                        <div class="flex justify-between"><span>📖 閱讀</span><strong>60 分鐘</strong></div>
-                        <div class="flex justify-between"><span>✍️ 寫作</span><strong>60 分鐘</strong></div>
-                        <div class="flex justify-between"><span>🎙️ 口說</span><strong>約 40–45 分鐘</strong></div>
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-black text-slate-800">今日任務</h3>
+                        <span id="mission-done-badge" class="text-[10px] font-bold px-2 py-1 rounded-full bg-slate-100 text-slate-500">0/4</span>
                     </div>
-                    <p class="text-[10px] text-slate-400 mt-4">本站題目為自製練習，並非朱拉隆功大學官方試題。</p>
+                    <ul id="mission-list" class="mt-4 space-y-3 text-sm"></ul>
+                    <p class="text-[10px] text-slate-400 mt-4">任務按你身處的備試階段自動調整，完成度由實際作答自動更新。</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <div class="bg-white rounded-2xl border p-5">
+                    <div class="text-xs text-slate-400">連續學習</div>
+                    <div id="stat-streak" class="text-2xl font-black text-orange-500 mt-1">0 日</div>
+                </div>
+                <button onclick="showSection('srs')" class="text-left bg-white rounded-2xl border p-5 hover:-translate-y-1 hover:shadow-md transition">
+                    <div class="text-xs text-slate-400">今日到期生字</div>
+                    <div id="stat-srs-due" class="text-2xl font-black text-amber-500 mt-1">0</div>
+                </button>
+                <button onclick="showSection('review')" class="text-left bg-white rounded-2xl border p-5 hover:-translate-y-1 hover:shadow-md transition">
+                    <div class="text-xs text-slate-400">未解決錯題</div>
+                    <div id="stat-errors" class="text-2xl font-black text-rose-500 mt-1">0</div>
+                </button>
+                <div class="bg-white rounded-2xl border p-5">
+                    <div class="text-xs text-slate-400">本週聽讀正確率</div>
+                    <div id="stat-week-accuracy" class="text-2xl font-black text-cyan-600 mt-1">--%</div>
                 </div>
             </div>
 
@@ -139,9 +151,102 @@
                         <button onclick="showSection('vowels')" class="px-3 py-2 bg-slate-100 rounded-lg">元音表</button>
                         <button onclick="showSection('tones')" class="px-3 py-2 bg-slate-100 rounded-lg">聲調規則</button>
                         <button onclick="showSection('notebook')" class="px-3 py-2 bg-slate-100 rounded-lg">生字筆記</button>
-                        <a href="comparison.html" class="px-3 py-2 bg-slate-100 rounded-lg">AI 比較</a>
+                        <a href="comparison.html" class="px-3 py-2 bg-slate-100 rounded-lg">AI 助教</a>
+                        <button onclick="showSection('explain')" class="px-3 py-2 bg-slate-100 rounded-lg">句子拆解</button>
                     </div>
                 </div>
+            </div>
+        </section>
+
+        <!-- SRS Vocabulary Review Section -->
+        <section id="srs" class="section hidden">
+            <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
+                <div>
+                    <div class="text-xs font-bold text-amber-600 uppercase tracking-widest">Spaced Repetition</div>
+                    <h2 class="text-3xl font-black text-slate-900 mt-1">生字間隔重溫</h2>
+                    <p class="text-sm text-slate-500 mt-2">將 5,000 字庫變成主動詞彙：識就升級、唔識就明日再見。</p>
+                </div>
+                <button onclick="addNewSrsWords(10)" class="px-5 py-3 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 transition">＋ 加入 10 個新字</button>
+            </div>
+            <div class="grid grid-cols-3 gap-4 mb-6 max-w-2xl">
+                <div class="bg-white rounded-2xl border p-4 text-center"><div id="srs-due-count" class="text-2xl font-black text-amber-500">0</div><div class="text-[10px] text-slate-400 font-bold">今日到期</div></div>
+                <div class="bg-white rounded-2xl border p-4 text-center"><div id="srs-learning-count" class="text-2xl font-black text-blue-500">0</div><div class="text-[10px] text-slate-400 font-bold">學習中</div></div>
+                <div class="bg-white rounded-2xl border p-4 text-center"><div id="srs-mastered-count" class="text-2xl font-black text-emerald-500">0</div><div class="text-[10px] text-slate-400 font-bold">已掌握</div></div>
+            </div>
+            <div id="srs-session-area" class="max-w-2xl mx-auto">
+                <div class="bg-white rounded-3xl border-2 border-amber-100 shadow-sm p-8 text-center">
+                    <div class="flex justify-between text-xs font-bold text-slate-400 mb-4">
+                        <span id="srs-card-cat" class="px-3 py-1 bg-amber-50 text-amber-700 rounded-full"></span>
+                        <span id="srs-progress-text">0 / 0</span>
+                    </div>
+                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden mb-8">
+                        <div id="srs-progress-bar" class="bg-amber-500 h-full transition-all" style="width:0%"></div>
+                    </div>
+                    <div id="srs-card-front" class="thai-font text-6xl font-extrabold text-slate-800 cursor-pointer select-none" onclick="flipSrsCard()"></div>
+                    <div id="srs-card-back" class="hidden mt-4">
+                        <div id="srs-card-meaning" class="text-2xl font-bold text-slate-700"></div>
+                        <div id="srs-card-pron" class="text-sm text-slate-400 mt-1"></div>
+                        <button onclick="playSrsWord(event)" class="mt-3 px-4 py-2 bg-white border rounded-full text-sm">🔊 聽讀音</button>
+                    </div>
+                    <div id="srs-flip-hint" class="text-xs text-slate-400 mt-8">點擊泰文翻面</div>
+                    <div id="srs-grade-btns" class="hidden grid grid-cols-2 gap-4 mt-8">
+                        <button onclick="gradeSrsCard(false)" class="py-4 bg-rose-500 text-white rounded-2xl font-black text-lg hover:bg-rose-600 transition">唔識<br><span class="text-xs font-normal">明日再見</span></button>
+                        <button onclick="gradeSrsCard(true)" class="py-4 bg-emerald-500 text-white rounded-2xl font-black text-lg hover:bg-emerald-600 transition">識<br><span class="text-xs font-normal">延長間隔</span></button>
+                    </div>
+                </div>
+            </div>
+            <div id="srs-empty-state" class="hidden max-w-2xl mx-auto bg-white rounded-3xl border-2 border-dashed border-amber-200 p-12 text-center">
+                <div class="text-5xl mb-4">🎉</div>
+                <h3 class="font-black text-xl text-slate-800">今日重溫完成！</h3>
+                <p class="text-sm text-slate-500 mt-2">到期生字已經溫完。想繼續可以加入新字，或者去練聽力／口說。</p>
+                <div class="flex justify-center gap-3 mt-6">
+                    <button onclick="addNewSrsWords(10)" class="px-5 py-3 bg-amber-500 text-white rounded-xl font-bold">＋ 再學 10 個新字</button>
+                    <button onclick="showSection('listening')" class="px-5 py-3 bg-slate-100 rounded-xl font-bold">去練聽力</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Error Log Review Section -->
+        <section id="review" class="section hidden">
+            <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-6">
+                <div>
+                    <div class="text-xs font-bold text-rose-600 uppercase tracking-widest">Error Log</div>
+                    <h2 class="text-3xl font-black text-slate-900 mt-1">錯題重練</h2>
+                    <p class="text-sm text-slate-500 mt-2">答錯的題目會自動收集在這裡。重練答對後會標記為已解決。</p>
+                </div>
+                <div class="flex gap-3">
+                    <div class="bg-white rounded-xl border px-4 py-2 text-center"><div id="review-unresolved" class="text-xl font-black text-rose-500">0</div><div class="text-[10px] text-slate-400">未解決</div></div>
+                    <div class="bg-white rounded-xl border px-4 py-2 text-center"><div id="review-total" class="text-xl font-black text-slate-600">0</div><div class="text-[10px] text-slate-400">總記錄</div></div>
+                </div>
+            </div>
+            <div id="review-player" class="max-w-2xl mx-auto bg-white rounded-3xl border shadow-sm p-6 sm:p-8">
+                <div class="flex justify-between items-center text-xs font-bold text-slate-400 mb-5">
+                    <span id="review-skill" class="px-3 py-1 bg-rose-50 text-rose-600 rounded-full"></span>
+                    <span id="review-progress">1 / 1</span>
+                </div>
+                <div id="review-passage-wrap" class="hidden mb-5">
+                    <article id="review-passage" class="thai-font text-lg leading-loose bg-slate-50 border rounded-2xl p-5"></article>
+                </div>
+                <div id="review-audio-wrap" class="hidden mb-5 text-center">
+                    <button onclick="playReviewAudio()" class="px-6 py-3 bg-cyan-700 text-white rounded-full font-bold">▶ 重聽錄音</button>
+                    <details class="mt-3 text-left max-w-xl mx-auto">
+                        <summary class="text-xs text-slate-400 cursor-pointer">顯示 transcript</summary>
+                        <p id="review-audio" class="thai-font text-sm text-slate-600 mt-2 bg-slate-50 p-3 rounded-xl"></p>
+                    </details>
+                </div>
+                <h3 id="review-question" class="thai-font text-lg font-bold text-slate-800"></h3>
+                <p class="text-[10px] text-slate-400 mt-1 mb-4">你上次揀咗：<span id="review-chosen" class="text-rose-500 font-bold"></span></p>
+                <div id="review-options" class="grid gap-3"></div>
+                <div id="review-feedback" class="hidden mt-5 p-4 rounded-2xl text-sm"></div>
+                <div class="flex justify-between mt-5">
+                    <button onclick="removeReviewItem()" class="px-4 py-3 text-slate-400 text-sm hover:text-rose-500">移除此題</button>
+                    <button id="review-next-btn" onclick="nextReviewItem()" class="hidden px-5 py-3 bg-slate-900 text-white rounded-xl font-bold">下一題 →</button>
+                </div>
+            </div>
+            <div id="review-empty" class="hidden max-w-2xl mx-auto bg-white rounded-3xl border-2 border-dashed border-rose-200 p-12 text-center">
+                <div class="text-5xl mb-4">🩹</div>
+                <h3 class="font-black text-xl text-slate-800">暫時冇未解決錯題</h3>
+                <p class="text-sm text-slate-500 mt-2">去聽力或閱讀答題，答錯的題目會自動出現在這裡。</p>
             </div>
         </section>
 
@@ -156,33 +261,6 @@
             <h2 class="text-2xl font-semibold mb-6 border-b pb-2 text-emerald-800">Thai Vowels</h2>
             <div id="vowels-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
                 <!-- Vowels will be injected here -->
-            </div>
-        </section>
-
-        <section id="vocabulary" class="section hidden">
-            <h2 class="text-2xl font-semibold mb-6 border-b pb-2 text-amber-800">Thai Vocabulary Flashcards</h2>
-            
-            <!-- Search Bar for Vocabulary -->
-            <div class="mb-4 max-w-md mx-auto">
-                <div class="relative">
-                    <input type="text" id="vocab-search" oninput="filterVocab()" placeholder="Search Thai, Chinese, or Pronunciation..." class="w-full p-3 pl-10 border-2 border-amber-100 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none shadow-sm">
-                    <div class="absolute left-3 top-3.5 text-amber-300">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                        </svg>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Category Filter Chips -->
-            <div id="category-chips" class="flex flex-wrap justify-center gap-2 mb-8 max-w-4xl mx-auto">
-                <!-- Chips will be injected here -->
-            </div>
-
-            <p class="text-center text-xs text-slate-400 mb-6" id="vocab-count-display"></p>
-
-            <div id="vocab-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                <!-- Vocabulary cards will be injected here -->
             </div>
         </section>
 
@@ -614,6 +692,24 @@
                     考試模式（只播一次）
                 </label>
             </div>
+            <div class="flex flex-wrap items-center gap-2 mb-6">
+                <span class="text-xs font-bold text-slate-400 mr-1">難度：</span>
+                <button onclick="setListeningLevelFilter('all')" data-lfilter="all" class="listening-filter px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white">全部</button>
+                <button onclick="setListeningLevelFilter('intermediate')" data-lfilter="intermediate" class="listening-filter px-3 py-1.5 rounded-full text-xs font-bold bg-white border text-slate-600">Intermediate</button>
+                <button onclick="setListeningLevelFilter('advanced')" data-lfilter="advanced" class="listening-filter px-3 py-1.5 rounded-full text-xs font-bold bg-white border text-slate-600">Advanced</button>
+                <button onclick="setListeningLevelFilter('superior')" data-lfilter="superior" class="listening-filter px-3 py-1.5 rounded-full text-xs font-bold bg-white border text-slate-600">Superior</button>
+                <span class="flex-1"></span>
+                <select id="ai-listening-level" class="text-xs p-2 border rounded-lg bg-white">
+                    <option value="intermediate">Intermediate</option>
+                    <option value="advanced" selected>Advanced</option>
+                    <option value="superior">Superior</option>
+                </select>
+                <select id="ai-listening-type" class="text-xs p-2 border rounded-lg bg-white">
+                    <option>短對話</option><option>新聞</option><option>公告</option><option>訪問</option><option>日常事件</option>
+                </select>
+                <button onclick="generateAiQuestions('listening')" class="px-4 py-2 bg-cyan-700 text-white rounded-lg text-xs font-bold hover:bg-cyan-800 transition">🤖 AI 生成 3 題</button>
+                <span id="ai-listening-status" class="text-xs text-slate-400 w-full sm:w-auto"></span>
+            </div>
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="lg:col-span-2 bg-white rounded-3xl border shadow-sm p-6 sm:p-8">
                     <div class="flex justify-between text-xs font-bold text-slate-400 mb-6">
@@ -662,11 +758,11 @@
                     <div class="bg-white rounded-3xl border border-teal-100 shadow-sm p-6">
                         <div class="flex flex-col sm:flex-row gap-4 mb-6">
                             <div class="flex-1">
-                                <label for="speaking-scenario" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">口試階段</label>
+                                <label for="speaking-scenario" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">口試階段（官方三階段）</label>
                                 <select id="speaking-scenario" onchange="newSpeakingPrompt()" class="w-full p-3 border-2 border-teal-100 rounded-xl bg-teal-50/40 outline-none focus:ring-2 focus:ring-teal-500">
-                                    <option value="conversation">第一階段：日常對話</option>
-                                    <option value="qa">第二階段：延伸問答</option>
-                                    <option value="opinion">第三階段：個人陳述</option>
+                                    <option value="conversation">第一階段：與考官對話</option>
+                                    <option value="presentation">第二階段：個人報告及意見</option>
+                                    <option value="interview">第三階段：訪問考官及總結</option>
                                 </select>
                             </div>
                             <button onclick="newSpeakingPrompt()" class="self-end px-5 py-3 bg-slate-100 text-slate-700 rounded-xl font-bold hover:bg-slate-200 transition">
@@ -698,7 +794,7 @@
                                 </button>
                             </div>
                             <audio id="speaking-playback" controls class="hidden w-full mt-5"></audio>
-                            <p class="text-xs text-slate-400 mt-4">錄音只會傳送給 Gemini 作本次分析，不會儲存在瀏覽器。</p>
+                            <p class="text-xs text-slate-400 mt-4">錄音只留喺你部機回聽。瀏覽器會把講過嘅泰文轉成文字，再交俾 DeepSeek 評語。</p>
                         </div>
                     </div>
 
@@ -732,6 +828,25 @@
                 <h2 class="text-3xl font-black text-slate-900 mt-1">由短訊到新聞評論</h2>
                 <p class="text-sm text-slate-500 mt-2">訓練主旨、指代、推論、語氣及細節定位。</p>
             </div>
+            <div class="flex flex-wrap items-center gap-2 mb-6">
+                <span class="text-xs font-bold text-slate-400 mr-1">難度：</span>
+                <button onclick="setReadingLevelFilter('all')" data-rfilter="all" class="reading-filter px-3 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white">全部</button>
+                <button onclick="setReadingLevelFilter('intermediate')" data-rfilter="intermediate" class="reading-filter px-3 py-1.5 rounded-full text-xs font-bold bg-white border text-slate-600">Intermediate</button>
+                <button onclick="setReadingLevelFilter('advanced')" data-rfilter="advanced" class="reading-filter px-3 py-1.5 rounded-full text-xs font-bold bg-white border text-slate-600">Advanced</button>
+                <button onclick="setReadingLevelFilter('superior')" data-rfilter="superior" class="reading-filter px-3 py-1.5 rounded-full text-xs font-bold bg-white border text-slate-600">Superior</button>
+                <span class="flex-1"></span>
+                <select id="ai-reading-level" class="text-xs p-2 border rounded-lg bg-white">
+                    <option value="intermediate">Intermediate</option>
+                    <option value="advanced" selected>Advanced</option>
+                    <option value="superior">Superior</option>
+                </select>
+                <select id="ai-reading-type" class="text-xs p-2 border rounded-lg bg-white">
+                    <option>新聞</option><option>評論文章</option><option>公告</option><option>電郵</option><option>訊息</option><option>廣告</option>
+                </select>
+                <button onclick="generateAiQuestions('reading')" class="px-4 py-2 bg-amber-600 text-white rounded-lg text-xs font-bold hover:bg-amber-700 transition">🤖 AI 生成 3 題</button>
+                <button onclick="showSection('news')" class="px-4 py-2 bg-sky-700 text-white rounded-lg text-xs font-bold hover:bg-sky-800 transition">📰 讀真新聞</button>
+                <span id="ai-reading-status" class="text-xs text-slate-400 w-full sm:w-auto"></span>
+            </div>
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div class="lg:col-span-2 bg-white rounded-3xl border shadow-sm p-6 sm:p-8">
                     <div class="flex justify-between text-xs font-bold text-slate-400">
@@ -758,6 +873,85 @@
                         </div>
                     </div>
                 </aside>
+            </div>
+        </section>
+
+        <!-- News Classroom Section -->
+        <section id="news" class="section hidden">
+            <div class="flex flex-wrap justify-between items-end gap-4 mb-6">
+                <div>
+                    <div class="text-xs font-bold text-sky-700 uppercase tracking-widest">Real Thai News · 真實新聞</div>
+                    <h2 class="text-3xl font-black text-slate-900 mt-1">📰 新聞教室</h2>
+                    <p class="text-sm text-slate-500 mt-2">讀真實泰文新聞，AI 老師幫你拆成懶人包、重點詞彙、逐段導讀同小測。</p>
+                </div>
+                <button onclick="showSection('reading')" class="text-xs font-bold text-slate-500 hover:text-cyan-700">← 返回閱讀練習</button>
+            </div>
+
+            <!-- Headline list view -->
+            <div id="news-list-view">
+                <div class="flex flex-wrap items-center gap-2 mb-5">
+                    <span class="text-xs font-bold text-slate-400 mr-1">來源：</span>
+                    <button onclick="loadNewsFeed('bbc')" data-nsrc="bbc" class="news-src px-4 py-2 rounded-full text-xs font-bold bg-slate-900 text-white">BBC Thai</button>
+                    <button onclick="loadNewsFeed('thairath')" data-nsrc="thairath" class="news-src px-4 py-2 rounded-full text-xs font-bold bg-white border text-slate-600">ไทยรัฐ Thairath</button>
+                    <button onclick="loadNewsFeed(newsSource, true)" class="px-3 py-2 rounded-full text-xs font-bold bg-white border text-slate-600" title="重新載入">↻</button>
+                    <span id="news-feed-status" class="text-xs text-slate-400"></span>
+                </div>
+                <div class="mb-5 bg-white border rounded-2xl p-4">
+                    <div class="text-xs font-bold text-slate-500 mb-2">📋 或者：貼上任何泰文新聞網址 / 原文 <span class="font-normal text-slate-400">（ไทยรัฐ 有防火牆擋自動抓取，可以人手複製原文貼上，一樣上到課）</span></div>
+                    <textarea id="news-manual-input" rows="2" class="w-full p-3 border rounded-xl text-sm thai-font" placeholder="貼上 https:// 新聞網址，或者直接貼泰文原文…"></textarea>
+                    <button onclick="openNewsManual()" class="mt-2 px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold">開始上課</button>
+                </div>
+                <div id="news-list" class="grid gap-3 md:grid-cols-2"></div>
+                <div id="news-list-empty" class="hidden text-center py-12 text-slate-400 text-sm">撳上面來源載入最新新聞</div>
+            </div>
+
+            <!-- Article reader view -->
+            <div id="news-reader" class="hidden">
+                <button onclick="closeNewsArticle()" class="mb-4 text-xs font-bold text-slate-500 hover:text-cyan-700">← 返回新聞列表</button>
+                <div class="bg-white rounded-3xl border shadow-sm p-6 md:p-8">
+                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                        <span id="news-reader-source" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 uppercase"></span>
+                        <span id="news-reader-date" class="text-[10px] text-slate-400"></span>
+                    </div>
+                    <h3 id="news-reader-title" class="thai-font text-2xl font-black text-slate-900 leading-snug"></h3>
+                    <p id="news-reader-fun-title" class="text-base text-amber-600 font-bold mt-2"></p>
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <button onclick="analyzeNewsArticle()" id="news-analyze-btn" class="px-5 py-2.5 bg-sky-700 text-white rounded-xl text-sm font-bold hover:bg-sky-800 transition">🤖 AI 老師拆解呢篇新聞</button>
+                        <button onclick="toggleNewsRawText()" class="px-4 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-sm font-bold hover:bg-slate-200 transition">📄 原文</button>
+                        <a id="news-reader-link" href="#" target="_blank" rel="noopener" class="px-4 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-sm font-bold hover:bg-slate-200 transition">↗ 原網站</a>
+                    </div>
+                    <div id="news-raw-text" class="hidden mt-4 thai-font text-sm text-slate-600 bg-slate-50 p-4 rounded-2xl leading-loose whitespace-pre-wrap max-h-72 overflow-y-auto"></div>
+                    <div id="news-analyze-status" class="text-xs text-slate-400 mt-3"></div>
+                </div>
+
+                <div id="news-analysis" class="hidden mt-6 space-y-6">
+                    <!-- 懶人包 -->
+                    <div class="bg-amber-50 border border-amber-200 rounded-3xl p-6">
+                        <h4 class="font-black text-amber-800 mb-3">⚡ 30 秒懶人包</h4>
+                        <ul id="news-summary" class="space-y-2 text-sm text-slate-700"></ul>
+                    </div>
+                    <!-- 重點詞彙 -->
+                    <div class="bg-white border rounded-3xl p-6">
+                        <h4 class="font-black text-slate-800 mb-1">🔑 重點詞彙</h4>
+                        <p class="text-xs text-slate-400 mb-4">撳 🔊 聽發音，撳 ＋ 加入生字重溫</p>
+                        <div id="news-vocab" class="grid gap-2 sm:grid-cols-2"></div>
+                    </div>
+                    <!-- 逐段導讀 -->
+                    <div class="bg-white border rounded-3xl p-6">
+                        <h4 class="font-black text-slate-800 mb-4">📖 逐段導讀（撳段落顯示中文解說）</h4>
+                        <div id="news-paragraphs" class="space-y-3"></div>
+                    </div>
+                    <!-- 小測 -->
+                    <div class="bg-white border rounded-3xl p-6">
+                        <h4 class="font-black text-slate-800 mb-4">🎯 理解小測</h4>
+                        <div id="news-quiz" class="space-y-6"></div>
+                    </div>
+                    <!-- 冷知識 -->
+                    <div class="bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white rounded-3xl p-6">
+                        <h4 class="font-black mb-2">🧠 文化冷知識</h4>
+                        <p id="news-funfact" class="text-sm leading-relaxed text-white/90"></p>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -826,25 +1020,8 @@
                     <h3 class="text-2xl font-extrabold text-slate-800">Test Your Knowledge!</h3>
                     <p class="text-slate-500 mt-2 text-base">Select a challenge mode below to test and reinforce your Thai learning progress.</p>
                 </div>
-
-                <div class="bg-white border rounded-2xl p-4 max-w-4xl mx-auto">
-                    <div class="flex flex-col sm:flex-row gap-4 items-stretch sm:items-end">
-                        <div class="flex-1">
-                            <label class="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">泰文語音</label>
-                            <select id="tts-voice-select" onchange="onTtsVoiceChange(this.value)" class="w-full p-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50 outline-none focus:ring-2 focus:ring-violet-400">
-                                <option value="">載入語音中…</option>
-                            </select>
-                        </div>
-                        <div class="sm:w-48">
-                            <label class="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">語速 <span id="tts-rate-label">0.60</span></label>
-                            <input id="tts-rate" type="range" min="0.4" max="0.9" step="0.05" value="0.6" oninput="onTtsRateChange(this.value)" class="w-full accent-violet-600">
-                        </div>
-                        <button type="button" onclick="playAudio('สวัสดี')" class="px-4 py-2.5 bg-violet-50 text-violet-700 border border-violet-100 rounded-xl text-sm font-bold hover:bg-violet-100 transition whitespace-nowrap">試聽 สวัสดี</button>
-                    </div>
-                    <p id="tts-voice-hint" class="text-[11px] text-slate-400 mt-2">優先使用女聲。語速預設比以前慢，方便聽清聲調。</p>
-                </div>
                 
-                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <!-- Quiz Card 1: Consonants -->
                     <div class="bg-white p-6 rounded-2xl border-2 border-dashed border-blue-100 hover:border-blue-400 transition flex flex-col justify-between items-center text-center shadow-sm hover:shadow-md cursor-pointer group" onclick="startQuiz('consonant')">
                         <div class="space-y-4">
@@ -874,23 +1051,7 @@
                         <button class="mt-6 w-full py-2.5 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 transition">Start Challenge</button>
                     </div>
 
-                    <!-- Quiz Card 3: Listening -->
-                    <div class="bg-white p-6 rounded-2xl border-2 border-dashed border-cyan-100 hover:border-cyan-400 transition flex flex-col justify-between items-center text-center shadow-sm hover:shadow-md cursor-pointer group" onclick="startQuiz('listening')">
-                        <div class="space-y-4 w-full">
-                            <div class="w-16 h-14 bg-cyan-100 rounded-2xl flex items-center justify-center text-3xl mx-auto group-hover:scale-110 transition-transform">🎧</div>
-                            <h4 class="font-bold text-slate-800 text-lg">Listening Challenge</h4>
-                            <p class="text-xs text-slate-500 leading-relaxed">只聽泰文語音，不顯示生字；從四個中文意思中揀出正確答案。</p>
-                            <div class="mt-3 text-left" onclick="event.stopPropagation()">
-                                <label class="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">Listening Category (詞彙類別)</label>
-                                <select id="quiz-listening-category" class="w-full p-2 border border-cyan-100 rounded-xl text-xs bg-slate-50 text-slate-700 outline-none focus:ring-2 focus:ring-cyan-500">
-                                    <option value="All">All Categories (所有類別)</option>
-                                </select>
-                            </div>
-                        </div>
-                        <button class="mt-6 w-full py-2.5 bg-cyan-600 text-white rounded-xl font-bold hover:bg-cyan-700 transition">Start Listening</button>
-                    </div>
-
-                    <!-- Quiz Card 4: Tone Rules -->
+                    <!-- Quiz Card 3: Tone Rules -->
                     <div class="bg-white p-6 rounded-2xl border-2 border-dashed border-rose-100 hover:border-rose-400 transition flex flex-col justify-between items-center text-center shadow-sm hover:shadow-md cursor-pointer group" onclick="startQuiz('tone')">
                         <div class="space-y-4">
                             <div class="w-16 h-14 bg-rose-100 rounded-2xl flex items-center justify-center text-3xl mx-auto group-hover:scale-110 transition-transform">🎶</div>
@@ -921,7 +1082,6 @@
                 <div id="quiz-question-container" class="text-center space-y-4 mb-8">
                     <div class="text-[10px] font-bold text-violet-500 uppercase tracking-wider" id="quiz-type-label">CONSONANT CLASS</div>
                     <div class="text-6xl font-extrabold text-slate-800 thai-font" id="quiz-target-character">ก</div>
-                    <button id="quiz-replay-audio" type="button" onclick="replayQuizAudio()" class="inline-flex items-center gap-1 mx-auto px-3 py-1.5 text-xs font-bold text-violet-600 bg-violet-50 border border-violet-100 rounded-full hover:bg-violet-100 transition">🔊 再聽一次</button>
                     <p class="text-slate-600 text-lg font-medium" id="quiz-question-text">What class of consonant is this character?</p>
                 </div>
 
@@ -981,6 +1141,33 @@
                 </div>
             </div>
         </section>
+
+        <section id="explain" class="section hidden">
+            <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-4">
+                <div>
+                    <div class="text-xs font-bold text-blue-700 uppercase tracking-widest">Sentence chat</div>
+                    <h2 class="text-3xl font-black text-slate-900 mt-1">句子拆解</h2>
+                    <p class="text-sm text-slate-500 mt-2">貼一句泰文，DeepSeek 會講整句意思、逐個詞，同埋語序重點。可以繼續追問。</p>
+                </div>
+                <button onclick="clearExplainChat()" class="px-4 py-2 bg-white border rounded-xl text-xs font-bold text-slate-600">清空對話</button>
+            </div>
+            <div class="bg-white rounded-3xl border shadow-sm flex flex-col h-[calc(100vh-220px)] min-h-[520px]">
+                <div id="explain-messages" class="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50 rounded-t-3xl">
+                    <div class="bg-white border rounded-2xl rounded-tl-none p-4 text-sm text-slate-600 max-w-2xl">貼一句泰文上嚟。我會用廣東話講整句意思，再逐個詞拆，最後指出語序重點。</div>
+                </div>
+                <div id="explain-key" class="hidden border-t px-4 py-3 bg-amber-50">
+                    <p id="explain-key-msg" class="text-xs text-amber-800 mb-2"></p>
+                    <div class="flex gap-2">
+                        <input id="explain-key-input" type="password" placeholder="DeepSeek key（sk-...）" class="flex-1 p-2 border rounded-xl text-sm" onkeydown="if(event.key==='Enter') saveExplainKey()">
+                        <button onclick="saveExplainKey()" class="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold">儲存</button>
+                    </div>
+                </div>
+                <form class="border-t p-3 flex gap-2 items-end" onsubmit="sendExplainMessage(event)">
+                    <textarea id="explain-input" rows="2" placeholder="貼泰文句子，Enter 送出，Shift+Enter 換行" class="flex-1 p-3 border rounded-2xl text-sm thai-font resize-none outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                    <button id="explain-send" type="submit" class="px-5 py-3 bg-blue-600 text-white rounded-2xl text-sm font-bold hover:bg-blue-700">拆解</button>
+                </form>
+            </div>
+        </section>
     </div>
 
     <!-- Chat Widget -->
@@ -1006,11 +1193,10 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                     </svg>
                 </div>
-                <h3 class="font-bold text-slate-800">Gemini API Key Required</h3>
-                <p class="text-sm text-slate-600">To use the AI tutor, please enter your Google Gemini API key. Your key is stored locally in your browser.</p>
-                <input type="password" id="api-key-input" placeholder="AIza..." class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                <h3 class="font-bold text-slate-800">DeepSeek API Key</h3>
+                <p class="text-sm text-slate-600">Key 只會存喺你嘅瀏覽器。去 platform.deepseek.com 申請，香港可以直接用。</p>
+                <input type="password" id="deepseek-key-input-main" placeholder="DeepSeek key（sk-...）" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
                 <button onclick="saveApiKey()" class="w-full bg-blue-600 text-white py-2 rounded-lg font-bold hover:bg-blue-700 transition">Save Key</button>
-                <p class="text-[10px] text-slate-400 italic">No key? Visit aistudio.google.com/apikey to get a free one.</p>
             </div>
 
             <!-- Chat Messages (Initially Hidden) -->
@@ -1040,10 +1226,13 @@
     </div>
 
     <script src="data.js"></script>
-    <script src="vocabulary.js?v=20261003"></script>
+    <script src="vocabulary.js"></script>
     <script src="cutfl-data.js"></script>
-    <script src="app.js?v=20261003-listening"></script>
+    <script src="app.js"></script>
     <script src="cutfl.js"></script>
+    <script src="learning-system.js"></script>
+    <script src="news.js"></script>
+    <script src="sentence-chat.js"></script>
     <script>
         // Emergency Debug: Force load if DOMContentLoaded already fired
         if (document.readyState === "complete" || document.readyState === "interactive") {
