@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🇹🇭 AI 泰文地道拍檔 · 口語交流與打字加速室</title>
+    <meta name="description" content="自訂專屬地道泰國 AI 導師，以最新泰國潮語、在地文化同日常口語文字對話，同時訓練泰文打字速度。">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&family=Sarabun:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .thai-font {
+            font-family: 'Sarabun', 'Noto Sans Thai', sans-serif;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+
+    <!-- Top Header -->
+    <header class="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-xl text-xs font-bold text-slate-200 transition">← 返回備考中心</a>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-black tracking-tight">🇹🇭 AI 泰文地道拍檔</h1>
+                        <span class="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">日常口語 · 潮語 · 練打字</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Typing Speed Stats -->
+            <div class="flex items-center gap-2 sm:gap-3 text-xs">
+                <div class="bg-white/10 border border-white/10 rounded-xl px-3 py-1.5 text-center">
+                    <div class="text-[9px] text-slate-400 uppercase">今日打泰文</div>
+                    <div id="typing-today-chars" class="font-black text-emerald-300">0 字</div>
+                </div>
+                <div class="bg-white/10 border border-white/10 rounded-xl px-3 py-1.5 text-center">
+                    <div class="text-[9px] text-slate-400 uppercase">平均速度</div>
+                    <div id="typing-avg-cpm" class="font-black text-cyan-300">--</div>
+                </div>
+                <div class="bg-white/10 border border-white/10 rounded-xl px-3 py-1.5 text-center">
+                    <div class="text-[9px] text-slate-400 uppercase">最快紀錄</div>
+                    <div id="typing-best-cpm" class="font-black text-amber-300">--</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- API Key Setup Banner (shown only if no key saved) -->
+    <div id="buddy-key-banner" class="hidden bg-amber-50 border-b border-amber-200">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 text-xs text-amber-900">
+            <span class="font-bold">⚠️ 尚未設定 DeepSeek API Key（與備考中心共用）：</span>
+            <div class="flex flex-1 gap-2 max-w-md">
+                <input id="buddy-key-input" type="password" placeholder="貼上 sk- 開頭嘅 DeepSeek API Key" onkeydown="if(event.key==='Enter') saveBuddyApiKey()" class="flex-1 px-3 py-1.5 bg-white border border-amber-300 rounded-xl outline-none">
+                <button type="button" onclick="saveBuddyApiKey()" class="px-4 py-1.5 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800">儲存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main 2-Column Studio -->
+    <main class="max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 sm:py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Left Sidebar: Persona Studio / Hot Slangs / Typing Sprint -->
+        <aside class="lg:col-span-4 bg-white rounded-3xl border shadow-sm overflow-hidden flex flex-col lg:sticky lg:top-20 lg:max-h-[calc(100vh-105px)]">
+            <div class="p-2.5 bg-slate-50 border-b flex gap-1.5">
+                <button type="button" data-sidetab="personas" onclick="switchSideTab('personas')" class="side-tab-btn flex-1 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white">🎭 導師角色</button>
+                <button type="button" data-sidetab="slangs" onclick="switchSideTab('slangs')" class="side-tab-btn flex-1 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">🔥 最新潮語</button>
+                <button type="button" data-sidetab="sprint" onclick="switchSideTab('sprint')" class="side-tab-btn flex-1 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">⚡ 潮語快打</button>
+            </div>
+
+            <!-- Side Panel 1: Personas -->
+            <div id="side-panel-personas" class="p-4 space-y-3 overflow-y-auto flex-1">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-black text-slate-500 uppercase tracking-wider">你嘅地道泰國導師</span>
+                    <button type="button" onclick="openPersonaModal(false)" class="px-3 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition">＋ 創造新導師</button>
+                </div>
+                <div id="persona-list" class="space-y-2"></div>
+                <button type="button" onclick="openPersonaModal(true)" class="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">✏️ 自訂／修改目前導師性格同潮語濃度</button>
+            </div>
+
+            <!-- Side Panel 2: Hot Thai Slangs -->
+            <div id="side-panel-slangs" class="hidden p-4 space-y-3 overflow-y-auto flex-1">
+                <div>
+                    <div class="text-xs font-black text-slate-700">🔥 2025–2026 泰國人氣潮語＆文化速查</div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">點擊「用呢個詞傾偈」即刻叫導師示範點用，或一鍵存入 SRS！</p>
+                </div>
+                <div id="hot-slang-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Side Panel 3: Slang Typing Sprint -->
+            <div id="side-panel-sprint" class="hidden p-4 space-y-4 overflow-y-auto flex-1">
+                <div>
+                    <div class="text-xs font-black text-emerald-700 uppercase">Thai Typing Sprint</div>
+                    <h3 class="font-black text-base text-slate-900 mt-0.5">⚡ 泰國口語快打熱身</h3>
+                    <p class="text-xs text-slate-500 mt-1">照住下面句地道泰文口語打一次，即時練手速＋聲調符號準確度！</p>
+                </div>
+                <div class="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2">
+                    <div id="sprint-target" class="thai-font text-xl font-black text-slate-900 leading-relaxed select-none"></div>
+                    <div id="sprint-zh" class="text-xs font-bold text-emerald-800"></div>
+                    <div class="flex gap-2 pt-1">
+                        <button type="button" onclick="playThaiAudio(sprintCurrent?._target)" class="px-3 py-1 bg-white border border-emerald-200 rounded-lg text-xs font-bold text-emerald-700">🔊 聽讀音</button>
+                        <button type="button" onclick="nextTypingSprint()" class="px-3 py-1 bg-slate-900 text-white rounded-lg text-xs font-bold">🔄 換一句</button>
+                    </div>
+                </div>
+                <textarea id="sprint-input" rows="3" oninput="handleSprintInput()" placeholder="切換泰文鍵盤，照打上面果句…" class="w-full p-3 border-2 border-slate-200 rounded-2xl thai-font text-lg outline-none focus:border-emerald-500"></textarea>
+                <div id="sprint-result" class="text-xs text-slate-400">開始照打上面句地道口語，即時測速！</div>
+                <button type="button" onclick="toggleKeyboardPanel()" class="w-full py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-700">⌨️ 顯示／收起泰文鍵盤參考圖</button>
+            </div>
+        </aside>
+
+        <!-- Right Main Chat Arena -->
+        <section class="lg:col-span-8 bg-white rounded-3xl border shadow-sm overflow-hidden flex flex-col h-[calc(100vh-145px)] min-h-[600px]">
+            <!-- Chat Header -->
+            <div class="px-4 sm:px-6 py-4 bg-gradient-to-r from-emerald-800 to-teal-900 text-white flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="chat-header-avatar" class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center text-2xl shrink-0">🧋</div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h2 id="chat-header-name" class="font-black text-base sm:text-lg truncate thai-font">พี่มิ้นท์ (Phi Mint)</h2>
+                            <span id="chat-header-slang" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-emerald-200 whitespace-nowrap">地道曼谷口語</span>
+                        </div>
+                        <div id="chat-header-role" class="text-xs text-emerald-100/80 truncate"></div>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <select id="buddy-tts-rate" onchange="setBuddyTtsRate(this.value)" class="bg-white/10 border border-white/15 rounded-lg px-2 py-1 text-xs font-bold text-white outline-none">
+                        <option value="0.75" class="text-slate-900">0.75x 慢</option>
+                        <option value="0.95" class="text-slate-900" selected>0.95x 標準</option>
+                        <option value="1.1" class="text-slate-900">1.1x 自然快</option>
+                    </select>
+                    <label class="flex items-center gap-1 bg-white/10 px-2.5 py-1 rounded-lg cursor-pointer">
+                        <input id="buddy-autoplay" type="checkbox"> 自動播音
+                    </label>
+                    <button id="toggle-buddy-zh-btn" type="button" onclick="toggleAllBuddyZh()" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 rounded-lg font-bold">🙈 隱藏中譯</button>
+                    <button type="button" onclick="clearCurrentBuddyChat()" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 rounded-lg font-bold" title="重新開新對話">↻ 重開</button>
+                </div>
+            </div>
+
+            <!-- Starter Topics Strip -->
+            <div class="px-4 py-2.5 bg-slate-50 border-b flex items-center gap-2 overflow-x-auto no-scrollbar">
+                <span class="text-[11px] font-bold text-slate-400 shrink-0">話題開局：</span>
+                <div id="buddy-starter-topics" class="flex items-center gap-1.5"></div>
+            </div>
+
+            <!-- LINE-style Message Feed -->
+            <div id="buddy-messages" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-slate-100/70"></div>
+
+            <!-- Quick Reply Ideas -->
+            <div id="buddy-quick-replies" class="hidden px-4 py-2 bg-slate-50 border-t flex items-center gap-2 overflow-x-auto no-scrollbar"></div>
+
+            <!-- Collapsible Thai Keyboard Reference Drawer -->
+            <div id="buddy-keyboard-drawer" class="hidden border-t bg-slate-50 p-3 max-h-60 overflow-y-auto">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-black text-slate-700">⌨️ 泰文 Kedmanee 鍵盤速查（上：Normal｜下：Shift）</span>
+                    <button type="button" onclick="toggleKeyboardPanel()" class="text-xs font-bold text-slate-400 hover:text-slate-700">收起 ✕</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <img src="keyboard1.png" alt="Thai Keyboard Normal" class="w-full rounded-xl border bg-white">
+                    <img src="keyboard2.png" alt="Thai Keyboard Shift" class="w-full rounded-xl border bg-white">
+                </div>
+            </div>
+
+            <!-- Composer Bar with Live Typing Speed -->
+            <form onsubmit="sendBuddyMessage(event)" class="p-3 sm:p-4 bg-white border-t space-y-2">
+                <div class="flex items-center justify-between text-[11px]">
+                    <span id="typing-live-speed" class="font-bold text-emerald-700">⌨️ 開始打泰文即自動計速</span>
+                    <button type="button" onclick="toggleKeyboardPanel()" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-lg font-bold text-slate-600 transition">⌨️ 泰文鍵盤圖</button>
+                </div>
+                <div class="flex gap-2 items-end">
+                    <textarea id="buddy-input" rows="2" oninput="handleBuddyInputTyping()" placeholder="用泰文打字同導師傾偈（Enter 送出，Shift+Enter 換行；唔識某個詞夾少少廣東話／英文問都得！）" class="flex-1 p-3 border-2 border-slate-200 rounded-2xl thai-font text-base resize-none outline-none focus:border-emerald-500"></textarea>
+                    <button id="buddy-send-btn" type="submit" class="px-5 py-3.5 bg-emerald-600 text-white rounded-2xl text-sm font-black hover:bg-emerald-700 transition shrink-0 shadow-sm">送出</button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <!-- Persona Creator / Editor Modal -->
+    <div id="persona-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border overflow-hidden">
+            <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <h3 id="pm-title" class="font-black text-lg">✨ 創造專屬 AI 泰文導師</h3>
+                <button type="button" onclick="closePersonaModal()" class="text-slate-400 hover:text-white font-bold">✕</button>
+            </div>
+            <form onsubmit="savePersonaFromModal(event)" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+                <input type="hidden" id="pm-mode" value="">
+                <div class="grid grid-cols-4 gap-3">
+                    <div class="col-span-1">
+                        <label class="block text-xs font-bold text-slate-500 mb-1">頭像 Emoji</label>
+                        <input id="pm-avatar" type="text" maxlength="4" class="w-full p-2.5 border rounded-xl text-center text-xl" value="😎">
+                    </div>
+                    <div class="col-span-3">
+                        <label class="block text-xs font-bold text-slate-500 mb-1">導師泰文暱稱（必填）</label>
+                        <input id="pm-name" type="text" placeholder="例：พี่นนท์ (Phi Non) / น้องเบลล์" required class="w-full p-2.5 border rounded-xl text-sm thai-font">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">角色身份與背景（必填）</label>
+                    <input id="pm-role" type="text" placeholder="例：曼谷 Ari 區精品店老闆・熟泰國潮牌同網紅文化" required class="w-full p-2.5 border rounded-xl text-sm">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">年齡與城市</label>
+                        <input id="pm-age" type="text" placeholder="例：27 歲 · 曼谷人" class="w-full p-2.5 border rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">口語／潮語（Slang）濃度</label>
+                        <select id="pm-slang" class="w-full p-2.5 border rounded-xl text-sm bg-white">
+                            <option value="light">輕度口語（清晰自然＋偶爾潮語）</option>
+                            <option value="medium" selected>地道曼谷日常（推薦）</option>
+                            <option value="high">🔥 重度最新泰網 Slang / Gen-Z 潮語</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">稱呼與語氣風格</label>
+                    <input id="pm-tone" type="text" placeholder="例：พี่/น้อง 親切吹水，或者 เพื่อน/แก 死黨口吻" class="w-full p-2.5 border rounded-xl text-sm thai-font">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">熟知話題與興趣（你想同佢傾啲咩？）</label>
+                    <input id="pm-interests" type="text" placeholder="例：曼谷美食、泰劇八卦、泰國副業趨勢、夜生活、最新潮語" class="w-full p-2.5 border rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">額外性格設定（可選）</label>
+                    <textarea id="pm-note" rows="2" placeholder="例：講嘢搞笑、會主動考我最新潮語、成日分享曼谷日常生活…" class="w-full p-2.5 border rounded-xl text-sm"></textarea>
+                </div>
+                <div class="flex items-center justify-between pt-2">
+                    <button id="pm-delete-btn" type="button" onclick="deleteCurrentPersona()" class="hidden px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-xl">刪除導師</button>
+                    <div class="flex gap-2 ml-auto">
+                        <button type="button" onclick="closePersonaModal()" class="px-4 py-2.5 bg-slate-100 rounded-xl text-sm font-bold text-slate-600">取消</button>
+                        <button type="submit" class="px-5 py-2.5 bg-emerald-600 text-white rounded-xl text-sm font-black hover:bg-emerald-700">儲存並開始傾偈</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="thai-buddy.js"></script>
+</body>
+</html>
