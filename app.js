@@ -40,7 +40,12 @@ function setPreferredTtsRate(rate) {
 }
 
 function playAudio(text, customRate) {
-    if (!('speechSynthesis' in window) || !text) return;
+    if (!text) return;
+    if (typeof thaiTtsPlay === 'function') {
+        thaiTtsPlay(text, customRate);
+        return;
+    }
+    if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'th-TH';

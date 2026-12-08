@@ -33,8 +33,9 @@
                 </div>
             </div>
 
-            <!-- Live Typing Speed Stats -->
-            <div class="flex items-center gap-2 sm:gap-3 text-xs">
+            <!-- Live Typing Speed Stats + Voice Settings -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
+                <button type="button" onclick="openTtsSettingsModal()" class="tts-settings-trigger-label px-3 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl font-bold transition shadow-xs">🔊 語音設定</button>
                 <div class="bg-white/10 border border-white/10 rounded-xl px-3 py-1.5 text-center">
                     <div class="text-[9px] text-slate-400 uppercase">今日打泰文</div>
                     <div id="typing-today-chars" class="font-black text-emerald-300">0 字</div>
@@ -239,6 +240,7 @@
         </div>
     </div>
 
+    <script src="thai-tts.js"></script>
     <script src="thai-buddy.js"></script>
 </body>
 </html>

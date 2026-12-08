@@ -1163,13 +1163,6 @@ let _newsPlayingAll = false;
 let _newsPlayQueue = [];
 
 function playAllNewsParagraphs() {
-    if (!('speechSynthesis' in window)) return;
-    if (_newsPlayingAll) {
-        _newsPlayingAll = false;
-        _newsPlayQueue = [];
-        window.speechSynthesis.cancel();
-        return;
-    }
     const a = window._currentNewsAnalysis;
     if (!a || !a.paragraphs?.length) return;
     const items = [];
@@ -1179,6 +1172,19 @@ function playAllNewsParagraphs() {
     a.paragraphs.forEach(p => { if (p.th) items.push(p.th); });
     if (!items.length) return;
 
+    if (typeof thaiTtsPlaySequence === 'function') {
+        thaiTtsPlaySequence(items);
+        if (typeof trackDailyActivity === 'function') trackDailyActivity('listening', true);
+        return;
+    }
+
+    if (!('speechSynthesis' in window)) return;
+    if (_newsPlayingAll) {
+        _newsPlayingAll = false;
+        _newsPlayQueue = [];
+        window.speechSynthesis.cancel();
+        return;
+    }
     window.speechSynthesis.cancel();
     _newsPlayingAll = true;
     _newsPlayQueue = items.slice();

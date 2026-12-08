@@ -153,7 +153,12 @@ if ('speechSynthesis' in window) {
 }
 
 function playThaiAudio(text) {
-    if (!('speechSynthesis' in window) || !text) return;
+    if (!text) return;
+    if (typeof thaiTtsPlay === 'function') {
+        thaiTtsPlay(text);
+        return;
+    }
+    if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'th-TH';
