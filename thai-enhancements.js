@@ -65,11 +65,13 @@ function renderClickableThai(container, text) {
     container.appendChild(frag);
 }
 
-function openWordPopover(word, anchorEl, contextSentence) {
+function openWordPopover(word, anchorEl, contextSentence, overrideMeaning) {
     const pop = document.getElementById('thai-word-popover');
     if (!pop) return;
     currentPopoverWord = word;
     window._popoverContext = contextSentence || '';
+    window._lastPopoverAiMeaning = overrideMeaning || '';
+    window._lastPopoverAiPron = '';
 
     const info = typeof lookupWordInfo === 'function' ? lookupWordInfo(word) : null;
     const inSrs = typeof getSrs === 'function' ? !!getSrs()[word] : false;
@@ -80,8 +82,11 @@ function openWordPopover(word, anchorEl, contextSentence) {
     const aiBtn = document.getElementById('pop-word-ai-btn');
     const srsBtn = document.getElementById('pop-word-srs-btn');
 
-    if (info && info.traditional) {
-        meaningEl.textContent = info.traditional;
+    const bestMeaning = overrideMeaning || (info && info.traditional) || '';
+    if (bestMeaning) {
+        meaningEl.textContent = overrideMeaning && info && info.traditional && info.traditional !== overrideMeaning
+            ? `${overrideMeaning}（詞庫：${info.traditional}）`
+            : bestMeaning;
         meaningEl.className = 'text-sm font-bold text-slate-700 mt-1';
         if (aiBtn) aiBtn.textContent = '🤖 AI 例句與用法';
     } else {
@@ -129,8 +134,8 @@ function playPopoverWord() {
 function addPopoverWordToSrs() {
     if (!currentPopoverWord || typeof srsAddWord !== 'function') return;
     const info = typeof lookupWordInfo === 'function' ? lookupWordInfo(currentPopoverWord) : null;
-    const meaningText = (info && info.traditional) || window._lastPopoverAiMeaning || '';
-    const pronText = (info && info.pronunciation) || window._lastPopoverAiPron || '';
+    const meaningText = window._lastPopoverAiMeaning || (info && info.traditional) || '';
+    const pronText = window._lastPopoverAiPron || (info && info.pronunciation) || '';
     srsAddWord(currentPopoverWord, {
         meaning: meaningText,
         pron: pronText,
@@ -1502,7 +1507,7 @@ function renderActivityHeatmap() {
 
 document.addEventListener('click', (e) => {
     const pop = document.getElementById('thai-word-popover');
-    if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target) && !e.target.classList.contains('thai-token')) {
+    if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target) && !e.target.classList.contains('thai-token') && !e.target.closest('.thai-ruby-unit')) {
         closeWordPopover();
     }
 });
