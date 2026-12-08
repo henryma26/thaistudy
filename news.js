@@ -1,17 +1,21 @@
 // =====================
-// News Classroom: fetch real Thai news (BBC Thai / Thairath) + AI teacher breakdown
+// News Classroom: fetch full real Thai news (BBC Thai / Thairath / manual)
+// + Full Headline & Full-Article Bilingual Translation + AI Teacher Breakdown
 // =====================
 
 const NEWS_FEEDS = {
     bbc: { name: 'BBC Thai', rss: 'https://feeds.bbci.co.uk/thai/rss.xml' },
     thairath: { name: 'ไทยรัฐ', rss: 'https://www.thairath.co.th/rss/news' }
 };
-const NEWS_CACHE_KEY = 'news_analysis_cache';
+const NEWS_CACHE_KEY = 'news_analysis_cache_v2';
+const NEWS_HEADLINE_ZH_KEY = 'news_headline_zh_cache';
+const NEWS_FEED_CACHE_PREFIX = 'news_feed_cache_';
 
 let newsSource = 'bbc';
 let newsItems = [];
 let newsAutoLoaded = false;
-let currentArticle = null; // {url, title, date, text}
+let currentArticle = null; // {url, title, titleZh, date, text}
+let newsShowAllTranslations = true;
 
 async function fetchTextWithTimeout(url, ms = 25000) {
     const ctrl = new AbortController();
@@ -81,8 +85,6 @@ function itemsFromRssXml(xmlText) {
     }).filter(i => i.title && i.link);
 }
 
-const NEWS_FEED_CACHE_PREFIX = 'news_feed_cache_';
-
 function readFeedCache(source) {
     try {
         const data = JSON.parse(sessionStorage.getItem(NEWS_FEED_CACHE_PREFIX + source) || 'null');
@@ -98,6 +100,18 @@ function writeFeedCache(source, items) {
     try {
         sessionStorage.setItem(NEWS_FEED_CACHE_PREFIX + source, JSON.stringify({ savedAt: Date.now(), items }));
     } catch (e) { /* ignore quota */ }
+}
+
+function getHeadlineZhCache() {
+    try { return JSON.parse(localStorage.getItem(NEWS_HEADLINE_ZH_KEY)) || {}; } catch (e) { return {}; }
+}
+
+function saveHeadlineZhCache(map) {
+    const keys = Object.keys(map);
+    if (keys.length > 150) {
+        keys.slice(0, keys.length - 150).forEach(k => delete map[k]);
+    }
+    try { localStorage.setItem(NEWS_HEADLINE_ZH_KEY, JSON.stringify(map)); } catch (e) {}
 }
 
 // rss2json is the reliable path. allorigins often returns 522, so it is only a fallback.
@@ -137,45 +151,157 @@ async function fetchNewsItems(source) {
     throw new Error(errors[0] || '載入失敗');
 }
 
-// For articles: r.jina.ai reader returns clean text; fallback to HTML proxy + DOM extraction
-async function fetchArticleText(url) {
-    try {
-        const md = await fetchTextWithTimeout(`https://r.jina.ai/${url}`, 30000);
-        const text = cleanJinaMarkdown(md);
-        if (text.length >= 200) return text;
-        throw new Error('jina text too short');
-    } catch (e) {
-        console.warn('jina reader failed, trying HTML proxies:', e.message);
-    }
-    let html = '';
-    try {
-        html = await fetchTextWithTimeout(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`, 25000);
-    } catch (e) {
-        const res = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`);
-        if (!res.ok) throw new Error(`proxy ${res.status}`);
-        const data = await res.json();
-        html = data.contents || '';
-    }
-    return extractArticleText(html);
-}
+// ---------- Full Article Extraction ----------
+const NEWS_TEXT_BLACKLIST = [
+    'คุกกี้', 'สมัครสมาชิก', 'ติดตามเรา', 'ข่าวยอดนิยม', 'อ่านเพิ่มเติม', 'ลงโฆษณา',
+    'เงื่อนไขการใช้งาน', 'นโยบายความเป็นส่วนตัว', 'Copyright', '© ',
+    'ข้ามไปที่เนื้อหา', 'ที่มาของภาพ', 'คำบรรยายภาพ', 'บีบีซีไม่มีส่วนรับผิดชอบ',
+    'BBC News ไทย', 'เรื่องที่เกี่ยวข้อง', 'เนื้อหาที่เกี่ยวข้อง', 'เนื้อหาแนะนำ',
+    'ติดตาม บีบีซีไทย', 'ข่าวเด่น', 'พอดแคสต์'
+];
+
+const NEWS_FOOTER_MARKERS = [
+    'เรื่องที่เกี่ยวข้อง', 'ข่าวยอดนิยม', 'เนื้อหาที่เกี่ยวข้อง', 'หัวข้อที่เกี่ยวข้อง',
+    'ข่าวเด่น', 'อ่านเพิ่มเติม', 'อ่านข่าวเพิ่มเติม', 'แท็กที่เกี่ยวข้อง',
+    'เนื้อหาแนะนำ', 'ยอดนิยม'
+];
 
 function cleanJinaMarkdown(md) {
     const thaiRe = /[\u0E00-\u0E7F]/;
+    let body = String(md || '');
+    const contentIdx = body.indexOf('Markdown Content:');
+    if (contentIdx !== -1) {
+        body = body.slice(contentIdx + 'Markdown Content:'.length);
+    }
+
+    const seen = new Set();
     const out = [];
-    for (let line of md.split('\n')) {
-        line = line.trim();
+    for (let rawLine of body.split('\n')) {
+        let line = rawLine.trim();
         if (!line) continue;
-        if (/^!\[/.test(line)) continue; // images
-        if (/^(Title|URL Source|Published Time|Markdown Content|Warning):/.test(line)) continue;
+        if (/^!\[/.test(line)) continue; // markdown images
+        if (/^[-*_]{3,}$/.test(line)) continue; // horizontal rules
+        if (/^(Title|URL Source|Published Time|Markdown Content|Warning):/i.test(line)) continue;
+        // Skip pure nav/related bullet lists that are links
+        if (/^[\*\-]\s*\[.+\]\(.+\)$/.test(line)) continue;
+
+        const isHeading = /^#{1,4}\s+/.test(line);
         line = line.replace(/^#+\s*/, '');
         line = line.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+        line = line.replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+
         if (!line || !thaiRe.test(line)) continue;
+
+        // Stop cleanly if we've reached related/footer sections after collecting real body paragraphs
+        if (out.length >= 3 && NEWS_FOOTER_MARKERS.some(m => line === m || (line.length < 45 && line.startsWith(m)))) {
+            break;
+        }
+
+        if (NEWS_TEXT_BLACKLIST.some(b => line.includes(b))) continue;
+        // Skip short nav items (unless it's an article subheading)
+        if (!isHeading && line.length < 25) continue;
+        // Skip pure date/byline stamps like "2 ชั่วโมงที่ผ่านมา"
+        if (/^\d+\s*(นาที|ชั่วโมง|วัน|สัปดาห์)ที่ผ่านมา$/.test(line)) continue;
+        if (seen.has(line)) continue;
+
+        seen.add(line);
         out.push(line);
     }
     return out.join('\n\n');
 }
 
-// ---------- Feed ----------
+function extractArticleText(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('script, style, nav, footer, header, aside, form, iframe, noscript, figcaption').forEach(el => el.remove());
+    const thaiRe = /[\u0E00-\u0E7F]/;
+    const scope = doc.querySelector('article, main, [itemprop="articleBody"], .article-content') || doc.body;
+    const candidates = Array.from(scope.querySelectorAll('p, h2, h3'));
+    const seen = new Set();
+    const paras = [];
+    for (const el of candidates) {
+        const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        const isHeading = el.tagName === 'H2' || el.tagName === 'H3';
+        if (!t || !thaiRe.test(t)) continue;
+        if (paras.length >= 3 && NEWS_FOOTER_MARKERS.some(m => t === m || (t.length < 45 && t.startsWith(m)))) {
+            break;
+        }
+        if (!isHeading && t.length < 25) continue;
+        if (NEWS_TEXT_BLACKLIST.some(b => t.includes(b))) continue;
+        if (seen.has(t)) continue;
+        seen.add(t);
+        paras.push(t);
+        if (paras.length >= 60) break;
+    }
+    return paras.join('\n\n');
+}
+
+// Fetch via r.jina.ai first; if too short (<500 chars), also try HTML proxy and keep the fuller text
+async function fetchArticleText(url) {
+    let jinaText = '';
+    try {
+        const md = await fetchTextWithTimeout(`https://r.jina.ai/${url}`, 30000);
+        jinaText = cleanJinaMarkdown(md);
+        if (jinaText.length >= 600) return jinaText;
+    } catch (e) {
+        console.warn('jina reader failed, trying HTML proxies:', e.message);
+    }
+
+    let htmlText = '';
+    try {
+        let html = '';
+        try {
+            html = await fetchTextWithTimeout(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`, 25000);
+        } catch (e) {
+            const res = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`);
+            if (!res.ok) throw new Error(`proxy ${res.status}`);
+            const data = await res.json();
+            html = data.contents || '';
+        }
+        htmlText = extractArticleText(html);
+    } catch (e) {
+        console.warn('HTML proxy failed:', e.message);
+    }
+
+    const best = htmlText.length > jinaText.length ? htmlText : jinaText;
+    if (best.length >= 120) return best;
+    throw new Error('未能擷取足夠嘅文章內容');
+}
+
+// Split full article into clean readable paragraphs without dropping any content
+function splitArticleParagraphs(rawText, articleTitle) {
+    const thaiRe = /[\u0E00-\u0E7F]/;
+    const rawBlocks = String(rawText || '')
+        .replace(/\r\n/g, '\n')
+        .split(/\n{2,}|\n/)
+        .map(s => s.replace(/\s+/g, ' ').trim())
+        .filter(s => s && thaiRe.test(s));
+
+    const cleanTitle = String(articleTitle || '').replace(/\s+/g, ' ').trim();
+    const out = [];
+
+    for (const block of rawBlocks) {
+        // Avoid duplicating the headline as paragraph 1
+        if (out.length === 0 && cleanTitle && block === cleanTitle) continue;
+        if (block.length <= 550) {
+            out.push(block);
+        } else {
+            // Split very long single-block pasted text at space boundaries near ~380 chars
+            let rest = block;
+            while (rest.length > 550) {
+                let cut = rest.lastIndexOf(' ', 420);
+                if (cut < 200) cut = rest.indexOf(' ', 380);
+                if (cut === -1) break;
+                out.push(rest.slice(0, cut).trim());
+                rest = rest.slice(cut).trim();
+            }
+            if (rest) out.push(rest);
+        }
+        if (out.length >= 45) break;
+    }
+    return out;
+}
+
+// ---------- Feed & Headline Translation ----------
 function autoLoadNews() {
     if (!newsAutoLoaded) {
         newsAutoLoaded = true;
@@ -207,6 +333,8 @@ async function loadNewsFeed(source, force) {
         writeFeedCache(source, items);
         renderNewsList();
         status.textContent = `✅ ${NEWS_FEEDS[source].name} · ${items.length} 則新聞`;
+        // Auto-translate all headlines if DeepSeek API key is available
+        translateAllNewsHeadlines(false);
     } catch (e) {
         console.error('Feed load failed:', e);
         const cached = readFeedCache(source);
@@ -214,6 +342,7 @@ async function loadNewsFeed(source, force) {
             newsItems = cached;
             renderNewsList();
             status.textContent = `⚠️ 最新清單暫時載入唔到，先顯示稍早前嘅 ${NEWS_FEEDS[source].name}（${cached.length} 則）。可撳 ↻ 再試。`;
+            translateAllNewsHeadlines(false);
             return;
         }
         status.textContent = source === 'thairath'
@@ -225,16 +354,22 @@ async function loadNewsFeed(source, force) {
 
 function renderNewsList() {
     const list = document.getElementById('news-list');
+    if (!list) return;
     list.innerHTML = '';
+    const zhCache = getHeadlineZhCache();
+
     newsItems.forEach((item, i) => {
+        const cachedZh = zhCache[item.link] || {};
         const card = document.createElement('button');
         card.className = 'text-left bg-white border rounded-2xl p-5 hover:-translate-y-0.5 hover:shadow-md hover:border-sky-300 transition';
         const dateStr = item.date ? new Date(item.date).toLocaleDateString('zh-HK', { month: 'short', day: 'numeric' }) : '';
         card.innerHTML = `
             <div class="flex items-start gap-3">
-                <div class="flex-1">
-                    <div class="thai-font font-bold text-slate-800 leading-snug">${escapeNewsHtml(item.title)}</div>
-                    ${item.desc ? `<div class="thai-font text-xs text-slate-400 mt-2 leading-relaxed line-clamp-2">${escapeNewsHtml(item.desc.slice(0, 120))}…</div>` : ''}
+                <div class="flex-1 min-w-0">
+                    <div class="thai-font font-bold text-slate-900 leading-snug">${escapeNewsHtml(item.title)}</div>
+                    ${cachedZh.title_zh ? `<div class="text-sm font-bold text-sky-700 mt-1.5 leading-snug">🌐 ${escapeNewsHtml(cachedZh.title_zh)}</div>` : ''}
+                    ${item.desc ? `<div class="thai-font text-xs text-slate-400 mt-2 leading-relaxed line-clamp-2">${escapeNewsHtml(item.desc.slice(0, 140))}</div>` : ''}
+                    ${cachedZh.desc_zh ? `<div class="text-xs text-slate-600 mt-1 leading-relaxed line-clamp-2">${escapeNewsHtml(cachedZh.desc_zh)}</div>` : ''}
                 </div>
                 <div class="text-[10px] text-slate-300 whitespace-nowrap">${dateStr}</div>
             </div>`;
@@ -243,12 +378,75 @@ function renderNewsList() {
     });
 }
 
-function escapeNewsHtml(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+async function translateAllNewsHeadlines(userTriggered) {
+    if (!newsItems.length) return;
+    const apiKey = typeof readDeepSeekKey === 'function'
+        ? readDeepSeekKey()
+        : localStorage.getItem('deepseek_api_key');
+    const status = document.getElementById('news-feed-status');
+    const btn = document.getElementById('news-translate-list-btn');
+
+    if (!apiKey) {
+        if (userTriggered) {
+            alert('請先喺右下角 Thai AI Assistant 貼上 DeepSeek API Key，先可以自動翻譯新聞標題。');
+            if (typeof toggleChat === 'function') toggleChat();
+        }
+        return;
+    }
+
+    const zhCache = getHeadlineZhCache();
+    const toTranslate = newsItems
+        .map((it, idx) => ({ idx, link: it.link, title: it.title, desc: (it.desc || '').slice(0, 140) }))
+        .filter(it => userTriggered || !zhCache[it.link]?.title_zh);
+
+    if (!toTranslate.length) return;
+
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ 翻譯標題中…'; }
+    if (status) status.textContent = `⏳ 正在翻譯 ${toTranslate.length} 則新聞標題與簡介…`;
+
+    const prompt = `將以下泰文新聞標題同簡介準確翻譯成繁體中文（香港用語）。
+輸入 JSON：
+${JSON.stringify(toTranslate.map(x => ({ i: x.idx, title: x.title, desc: x.desc })))}
+
+請輸出**純 JSON 陣列**（不要 markdown），順序對應每一項：
+[{"i":0,"title_zh":"繁體中文標題","desc_zh":"繁體中文簡介（若原 desc 為空則填空字串）"}]`;
+
+    try {
+        let text = await callAiText(prompt, 0.2);
+        text = text.replace(/```json|```/g, '').trim();
+        const arr = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1));
+        arr.forEach(row => {
+            const item = newsItems[row.i];
+            if (item && row.title_zh) {
+                zhCache[item.link] = {
+                    title_zh: String(row.title_zh).trim(),
+                    desc_zh: String(row.desc_zh || '').trim()
+                };
+            }
+        });
+        saveHeadlineZhCache(zhCache);
+        renderNewsList();
+        if (status) status.textContent = `✅ ${NEWS_FEEDS[newsSource].name} · ${newsItems.length} 則新聞（標題已全部翻譯）`;
+    } catch (err) {
+        console.warn('Headline translation failed:', err);
+        if (userTriggered && status) {
+            status.textContent = `❌ 標題翻譯失敗：${typeof aiErrorMessage === 'function' ? aiErrorMessage(err) : err.message}`;
+        }
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🌐 翻譯全部標題'; }
+    }
 }
 
-// ---------- Article extraction ----------
-const NEWS_TEXT_BLACKLIST = ['คุกกี้', 'สมัครสมาชิก', 'ติดตามเรา', 'ข่าวยอดนิยม', 'อ่านเพิ่มเติม', 'ลงโฆษณา', 'เงื่อนไขการใช้งาน', 'นโยบายความเป็นส่วนตัว', 'Copyright', '© '];
+function escapeNewsHtml(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// ---------- Reader View ----------
+function playNewsHeadlineAudio() {
+    if (currentArticle?.title && typeof playAudio === 'function') {
+        playAudio(currentArticle.title);
+    }
+}
 
 function showNewsReader(article, sourceLabel) {
     currentArticle = article;
@@ -257,8 +455,29 @@ function showNewsReader(article, sourceLabel) {
     document.getElementById('news-analysis').classList.add('hidden');
     document.getElementById('news-reader-source').textContent = sourceLabel;
     document.getElementById('news-reader-date').textContent = article.date ? new Date(article.date).toLocaleString('zh-HK') : '';
-    document.getElementById('news-reader-title').textContent = article.title;
+
+    const titleEl = document.getElementById('news-reader-title');
+    if (typeof renderClickableThai === 'function') {
+        renderClickableThai(titleEl, article.title || '');
+    } else {
+        titleEl.textContent = article.title || '';
+    }
+
+    const titleZhEl = document.getElementById('news-reader-title-zh');
+    const cachedHeadline = getHeadlineZhCache()[article.url]?.title_zh || article.titleZh || '';
+    if (titleZhEl) {
+        if (cachedHeadline) {
+            titleZhEl.textContent = `🌐 ${cachedHeadline}`;
+            titleZhEl.classList.remove('hidden');
+        } else {
+            titleZhEl.textContent = '';
+            titleZhEl.classList.add('hidden');
+        }
+    }
+
     document.getElementById('news-reader-fun-title').textContent = '';
+    const metaEl = document.getElementById('news-reader-meta');
+    if (metaEl) { metaEl.textContent = ''; metaEl.classList.add('hidden'); }
     document.getElementById('news-reader-link').href = article.url.startsWith('http') ? article.url : '#';
     document.getElementById('news-reader-link').style.display = article.url.startsWith('http') ? '' : 'none';
     const raw = document.getElementById('news-raw-text');
@@ -266,6 +485,13 @@ function showNewsReader(article, sourceLabel) {
     raw.textContent = article.text || '';
     document.getElementById('news-analyze-status').textContent = '';
     window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateArticleMetaBadge(text, paraCount) {
+    const metaEl = document.getElementById('news-reader-meta');
+    if (!metaEl) return;
+    metaEl.textContent = `全文共 ${paraCount} 段 · 約 ${text.length.toLocaleString()} 字元`;
+    metaEl.classList.remove('hidden');
 }
 
 function openNewsManual() {
@@ -276,23 +502,28 @@ function openNewsManual() {
         fetchCurrentArticleText();
     } else {
         if (input.length < 50) { alert('請貼上至少 50 字元嘅泰文原文。'); return; }
-        showNewsReader({ url: 'manual://' + Date.now(), title: input.slice(0, 50) + '…', date: '', text: input }, '自訂原文');
-        document.getElementById('news-analyze-status').textContent = `✅ 已用你貼上嘅原文（約 ${input.length} 字元）`;
-        analyzeNewsArticle();
+        const firstLine = input.split('\n').map(s => s.trim()).find(Boolean) || input.slice(0, 60);
+        showNewsReader({ url: 'manual://' + Date.now(), title: firstLine.slice(0, 90), date: '', text: input }, '自訂原文');
+        const paras = splitArticleParagraphs(input, firstLine);
+        updateArticleMetaBadge(input, paras.length);
+        document.getElementById('news-analyze-status').textContent = `✅ 已載入你貼上嘅全文（共 ${paras.length} 段，約 ${input.length} 字元）`;
+        analyzeNewsArticle(false);
     }
 }
 
 async function openNewsArticle(index) {
     const item = newsItems[index];
     if (!item) return;
-    showNewsReader({ url: item.link, title: item.title, date: item.date, text: '' }, NEWS_FEEDS[newsSource].name);
+    const cachedTitleZh = getHeadlineZhCache()[item.link]?.title_zh || '';
+    showNewsReader({ url: item.link, title: item.title, titleZh: cachedTitleZh, date: item.date, text: '' }, NEWS_FEEDS[newsSource].name);
 
-    // Check analysis cache first
     const cache = getNewsCache();
-    if (cache[item.link]) {
-        document.getElementById('news-analyze-status').textContent = '📦 用呢篇嘅快取分析（之前已拆解過）';
+    if (cache[item.link] && cache[item.link].analysis?.version >= 2) {
         currentArticle.text = cache[item.link].rawText || '';
         document.getElementById('news-raw-text').textContent = currentArticle.text;
+        const pCount = (cache[item.link].analysis.paragraphs || []).length;
+        updateArticleMetaBadge(currentArticle.text, pCount);
+        document.getElementById('news-analyze-status').textContent = `📦 已載入完整雙語快取（共 ${pCount} 段）。如需重新抓取可撳「🔄 重新完整翻譯」。`;
         renderNewsAnalysis(cache[item.link].analysis);
         return;
     }
@@ -302,40 +533,23 @@ async function openNewsArticle(index) {
 async function fetchCurrentArticleText() {
     const status = document.getElementById('news-analyze-status');
     const item = currentArticle;
+    status.textContent = '⏳ 正在抓取完整新聞原文…';
     try {
         const text = await fetchArticleText(item.url);
         if (!text || text.length < 120) throw new Error('內容太短');
         currentArticle.text = text;
         document.getElementById('news-raw-text').textContent = text;
-        status.textContent = `✅ 已擷取原文（約 ${text.length} 字元）。撳「AI 老師拆解」開始上課！`;
-        analyzeNewsArticle();
+        const paras = splitArticleParagraphs(text, item.title);
+        updateArticleMetaBadge(text, paras.length);
+        status.textContent = `✅ 已擷取完整原文（共 ${paras.length} 段，約 ${text.length} 字元），準備全文翻譯…`;
+        analyzeNewsArticle(false);
     } catch (e) {
         console.error('Article fetch failed:', e);
         const linkHtml = item.url.startsWith('http')
-            ? `你可以撳「↗ 原網站」睇原文，或者<a href="${item.url}" target="_blank" rel="noopener" class="underline text-sky-600">複製原文</a>後貼喺下面：`
+            ? `你可以撳「↗ 原網站」睇原文，或者<a href="${item.url}" target="_blank" rel="noopener" class="underline text-sky-600">複製全文</a>後貼喺下面：`
             : '請貼上泰文新聞原文：';
-        status.innerHTML = `❌ 抓不到文章內容（${escapeNewsHtml(e.message)}）。${linkHtml}<div class="mt-2"><textarea id="news-paste-area" rows="4" class="w-full p-3 border rounded-xl text-sm thai-font" placeholder="貼上泰文新聞原文…"></textarea><button onclick="usePastedNewsText()" class="mt-2 px-4 py-2 bg-sky-700 text-white rounded-xl text-xs font-bold">用呢段文字上課</button></div>`;
+        status.innerHTML = `❌ 抓不到文章內容（${escapeNewsHtml(e.message)}）。${linkHtml}<div class="mt-2"><textarea id="news-paste-area" rows="5" class="w-full p-3 border rounded-xl text-sm thai-font" placeholder="貼上整篇泰文新聞原文…"></textarea><button onclick="usePastedNewsText()" class="mt-2 px-4 py-2 bg-sky-700 text-white rounded-xl text-xs font-bold">用呢篇全文上課</button></div>`;
     }
-}
-
-function extractArticleText(html) {
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    doc.querySelectorAll('script, style, nav, footer, header, aside, form, iframe, noscript').forEach(el => el.remove());
-    const thaiRe = /[\u0E00-\u0E7F]/;
-    const candidates = Array.from(doc.querySelectorAll('article p, main p, [itemprop="articleBody"] p, .article-content p, p'));
-    const seen = new Set();
-    const paras = [];
-    for (const p of candidates) {
-        const t = (p.textContent || '').replace(/\s+/g, ' ').trim();
-        if (t.length < 30) continue;
-        if (!thaiRe.test(t)) continue;
-        if (NEWS_TEXT_BLACKLIST.some(b => t.includes(b))) continue;
-        if (seen.has(t)) continue;
-        seen.add(t);
-        paras.push(t);
-        if (paras.length >= 12) break;
-    }
-    return paras.join('\n\n');
 }
 
 function usePastedNewsText() {
@@ -347,8 +561,10 @@ function usePastedNewsText() {
     }
     currentArticle.text = text;
     document.getElementById('news-raw-text').textContent = text;
-    document.getElementById('news-analyze-status').textContent = `✅ 已用你貼上嘅原文（約 ${text.length} 字元）`;
-    analyzeNewsArticle();
+    const paras = splitArticleParagraphs(text, currentArticle.title);
+    updateArticleMetaBadge(text, paras.length);
+    document.getElementById('news-analyze-status').textContent = `✅ 已用你貼上嘅全文（共 ${paras.length} 段，約 ${text.length} 字元）`;
+    analyzeNewsArticle(true);
 }
 
 function closeNewsArticle() {
@@ -362,11 +578,11 @@ function toggleNewsRawText() {
     if (!raw.textContent && currentArticle) raw.textContent = currentArticle.text || '（未有原文）';
 }
 
-// ---------- AI analysis ----------
+// ---------- AI Full Translation & Analysis ----------
 function showNewsApiKeyPrompt(message) {
     const status = document.getElementById('news-analyze-status');
     if (!status) return;
-    status.innerHTML = `${escapeNewsHtml(message)}<div class="mt-2 flex flex-col sm:flex-row gap-2"><input id="news-deepseek-key" type="password" placeholder="DeepSeek key（sk-...）" class="flex-1 p-2 border rounded-xl text-xs" onkeydown="if(event.key==='Enter') saveNewsApiKey()"><button type="button" onclick="saveNewsApiKey()" class="px-3 py-2 bg-sky-700 text-white rounded-xl text-xs font-bold">儲存並拆解</button></div>`;
+    status.innerHTML = `${escapeNewsHtml(message)}<div class="mt-2 flex flex-col sm:flex-row gap-2"><input id="news-deepseek-key" type="password" placeholder="DeepSeek key（sk-...）" class="flex-1 p-2 border rounded-xl text-xs" onkeydown="if(event.key==='Enter') saveNewsApiKey()"><button type="button" onclick="saveNewsApiKey()" class="px-3 py-2 bg-sky-700 text-white rounded-xl text-xs font-bold">儲存並全文翻譯</button></div>`;
     document.getElementById('news-deepseek-key')?.focus();
 }
 
@@ -382,7 +598,7 @@ function saveNewsApiKey() {
     const mainInput = document.getElementById('deepseek-key-input-main');
     if (mainInput) mainInput.value = key;
     if (typeof checkApiKey === 'function') checkApiKey();
-    analyzeNewsArticle();
+    analyzeNewsArticle(false);
 }
 
 function getNewsCache() {
@@ -393,61 +609,162 @@ function saveNewsCache(url, analysis, rawText) {
     const cache = getNewsCache();
     cache[url] = { analysis, rawText, savedAt: Date.now() };
     const keys = Object.keys(cache);
-    if (keys.length > 20) {
+    if (keys.length > 15) {
         keys.sort((a, b) => (cache[a].savedAt || 0) - (cache[b].savedAt || 0));
         delete cache[keys[0]];
     }
-    localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify(cache));
+    try { localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
 }
 
-async function analyzeNewsArticle() {
-    if (!currentArticle || !currentArticle.text) return;
+function parseAiJsonLoose(text, isArray) {
+    const cleaned = String(text || '').replace(/```json|```/g, '').trim();
+    const open = isArray ? '[' : '{';
+    const close = isArray ? ']' : '}';
+    const s = cleaned.indexOf(open);
+    const e = cleaned.lastIndexOf(close);
+    if (s === -1 || e === -1 || e <= s) throw new Error('AI 回應格式異常，請再試一次');
+    return JSON.parse(cleaned.slice(s, e + 1));
+}
+
+async function translateParagraphBatch(batchItems) {
+    const payload = batchItems.map(b => ({ i: b.i, th: b.th }));
+    const prompt = `你是專業泰語新聞翻譯老師，學生是香港人（繁體中文／廣東話）。
+請把下面每一段泰文新聞**完整、忠實、逐段翻譯成流暢繁體中文**（不要省略內容、不要只寫摘要）。
+每段另外提供 1 句簡短「note」（指出該段 1 個值得學嘅進階詞彙或泰文句式；若該段很簡單可留空字串）。
+
+輸入段落 JSON：
+${JSON.stringify(payload)}
+
+請輸出**純 JSON 陣列**（不要 markdown，順序與數量必須完全一致）：
+[{"i":0,"zh":"完整繁體中文翻譯","note":"簡短詞彙或句式提示"}]`;
+
+    const raw = await callAiText(prompt, 0.25);
+    const arr = parseAiJsonLoose(raw, true);
+    const map = new Map();
+    arr.forEach(item => {
+        if (item && Number.isInteger(item.i)) {
+            map.set(item.i, {
+                zh: String(item.zh || '').trim(),
+                note: String(item.note || '').trim()
+            });
+        }
+    });
+    return batchItems.map(b => ({
+        th: b.th,
+        zh: map.get(b.i)?.zh || '（此段翻譯暫缺，可撳「🔄 重新完整翻譯」重試）',
+        note: map.get(b.i)?.note || ''
+    }));
+}
+
+async function analyzeNewsArticle(forceRefresh) {
+    if (!currentArticle) return;
+    if (forceRefresh && currentArticle.url.startsWith('http')) {
+        const status = document.getElementById('news-analyze-status');
+        if (status) status.textContent = '⏳ 重新抓取完整原文中…';
+        try {
+            const freshText = await fetchArticleText(currentArticle.url);
+            if (freshText && freshText.length >= 120) {
+                currentArticle.text = freshText;
+                document.getElementById('news-raw-text').textContent = freshText;
+            }
+        } catch (e) {
+            console.warn('Re-fetch failed, using existing text:', e.message);
+        }
+    }
+    if (!currentArticle.text) return;
+
     const status = document.getElementById('news-analyze-status');
     const apiKey = typeof readDeepSeekKey === 'function'
         ? readDeepSeekKey()
         : localStorage.getItem('deepseek_api_key');
     if (!apiKey) {
-        showNewsApiKeyPrompt('拆解要用 DeepSeek API key。貼上 sk- 開頭嘅 key，儲存後會即刻開始拆解。');
+        showNewsApiKeyPrompt('全文翻譯與拆解要用 DeepSeek API key。貼上 sk- 開頭嘅 key，儲存後即刻開始。');
         return;
     }
+
     const cache = getNewsCache();
-    if (cache[currentArticle.url]) {
+    if (!forceRefresh && cache[currentArticle.url]?.analysis?.version >= 2) {
         renderNewsAnalysis(cache[currentArticle.url].analysis);
-        status.textContent = '📦 用快取分析';
+        status.textContent = '📦 已載入完整雙語分析快取';
         return;
     }
+
     const btn = document.getElementById('news-analyze-btn');
-    btn.disabled = true;
-    btn.classList.add('opacity-50');
-    status.textContent = '⏳ AI 老師閱讀緊，準備懶人包同小測…（約 10–20 秒）';
+    const reBtn = document.getElementById('news-reanalyze-btn');
+    if (btn) { btn.disabled = true; btn.classList.add('opacity-50'); }
+    if (reBtn) { reBtn.disabled = true; reBtn.classList.add('opacity-50'); }
 
-    const articleSnippet = currentArticle.text.slice(0, 3500);
-    const prompt = `你是一位泰文新聞老師，學生是香港人（母語廣東話），泰文程度 Intermediate，目標考 CU-TFL Advanced。
-以下是今天的新聞，標題：「${currentArticle.title}」
-內文：
-${articleSnippet}
-
-請輸出**純 JSON**（不要用 \`\`\` 包圍、不要加任何其他文字），格式如下：
-{
-  "fun_title": "一句有趣的繁體中文標題（可用廣東話口吻，15字內，例如講吓呢單嘢嘅亮點）",
-  "summary": ["3-4點繁體中文懶人包，每點25字內，講清楚呢單新聞嘅來龍去脈"],
-  "vocab": [{"th":"泰文詞語","pron":"羅馬拼音","zh":"繁體中文解釋"} 共6個，揀新聞中較進階、考試有用的詞],
-  "paragraphs": [{"th":"從原文揀出的泰文句子或短段","zh":"該段的繁體中文解說，指出重點句式或難點"} 共4-6段，按原文順序],
-  "quiz": [{"q":"泰文理解問題","options":["泰文選項1","泰文選項2","泰文選項3","泰文選項4"],"answer":0,"why":"繁體中文解釋"} 共2題，一題考主旨一題考細節或推論，answer是0-3],
-  "funfact": "一個同呢單新聞相關嘅泰國文化/社會冷知識（繁體中文，60字內）"
-}`;
+    const rawParagraphs = splitArticleParagraphs(currentArticle.text, currentArticle.title);
+    updateArticleMetaBadge(currentArticle.text, rawParagraphs.length);
 
     try {
-        let text = await callAiText(prompt, 0.6);
-        text = text.replace(/```json|```/g, '').trim();
-        const s = text.indexOf('{');
-        const e = text.lastIndexOf('}');
-        if (s === -1 || e === -1) throw new Error('bad format');
-        const analysis = JSON.parse(text.slice(s, e + 1));
-        if (!analysis.summary || !analysis.vocab || !analysis.quiz) throw new Error('incomplete');
+        // Step 1: Full Headline Translation + Summary + Vocab + Quiz + Funfact
+        status.textContent = `⏳ 步驟 1/2：正在翻譯新聞標題，並整理懶人包、重點詞彙同小測（全文共 ${rawParagraphs.length} 段）…`;
+        const fullPreview = rawParagraphs.join('\n\n').slice(0, 7500);
+        const overviewPrompt = `你是一位泰文新聞老師，學生是香港人（母語廣東話），目標考 CU-TFL Advanced 並提升實戰泰文能力。
+以下是完整泰文新聞：
+原標題：「${currentArticle.title}」
+內文（共 ${rawParagraphs.length} 段）：
+${fullPreview}
+
+請輸出**純 JSON**（不要用 \`\`\` 包圍、不要加其他文字）：
+{
+  "title_zh": "原標題的完整、準確繁體中文翻譯（忠實翻譯原文意思，不要改寫成口號）",
+  "fun_title": "一句廣東話亮點導讀（20字內，點出新聞看點）",
+  "summary": ["4點繁體中文懶人包，每點30字內，涵蓋全文來龍去脈與重點細節"],
+  "vocab": [{"th":"泰文詞語","pron":"羅馬拼音","zh":"繁體中文解釋"} 共8個，揀文章中最具 CU-TFL 或實用價值嘅詞],
+  "quiz": [{"q":"泰文理解問題","options":["泰文選項1","泰文選項2","泰文選項3","泰文選項4"],"answer":0,"why":"繁體中文解釋"} 共3題：第1題考主旨、第2題考細節、第3題考推論，answer是0-3],
+  "funfact": "一個同呢單新聞相關嘅泰國文化/社會/商務背景知識（繁體中文，70字內）"
+}`;
+
+        const overviewRaw = await callAiText(overviewPrompt, 0.45);
+        const overview = parseAiJsonLoose(overviewRaw, false);
+        if (!overview.summary || !overview.vocab || !overview.quiz) throw new Error('AI 摘要回傳不完整');
+
+        // Cache translated headline for list view too
+        if (overview.title_zh && currentArticle.url.startsWith('http')) {
+            const hCache = getHeadlineZhCache();
+            hCache[currentArticle.url] = {
+                ...(hCache[currentArticle.url] || {}),
+                title_zh: overview.title_zh
+            };
+            saveHeadlineZhCache(hCache);
+            renderNewsList();
+        }
+
+        // Render overview + raw Thai paragraphs immediately while translating batches
+        const analysis = {
+            version: 2,
+            title_zh: overview.title_zh || '',
+            fun_title: overview.fun_title || '',
+            summary: overview.summary || [],
+            vocab: overview.vocab || [],
+            paragraphs: rawParagraphs.map(th => ({ th, zh: '⏳ 翻譯中…', note: '' })),
+            quiz: overview.quiz || [],
+            funfact: overview.funfact || ''
+        };
+        renderNewsAnalysis(analysis);
+
+        // Step 2: Translate ALL paragraphs faithfully in chunks of 8
+        const BATCH_SIZE = 8;
+        const translatedAll = [];
+        for (let start = 0; start < rawParagraphs.length; start += BATCH_SIZE) {
+            const end = Math.min(start + BATCH_SIZE, rawParagraphs.length);
+            status.textContent = `⏳ 步驟 2/2：正在逐段翻譯全文（第 ${start + 1}–${end} 段 / 共 ${rawParagraphs.length} 段）…`;
+            const batch = rawParagraphs.slice(start, end).map((th, offset) => ({ i: start + offset, th }));
+            const batchTranslated = await translateParagraphBatch(batch);
+            translatedAll.push(...batchTranslated);
+            // Live-update translated paragraphs as each batch completes
+            analysis.paragraphs = translatedAll.concat(
+                rawParagraphs.slice(end).map(th => ({ th, zh: '⏳ 排隊翻譯中…', note: '' }))
+            );
+            renderNewsParagraphsOnly(analysis.paragraphs);
+        }
+
+        analysis.paragraphs = translatedAll;
         saveNewsCache(currentArticle.url, analysis, currentArticle.text);
         renderNewsAnalysis(analysis);
-        status.textContent = `✅ 拆解完成（用緊 ${window._lastAiProvider || 'AI'}）！建議次序：懶人包 → 詞彙 → 逐段導讀 → 小測`;
+        status.textContent = `✅ 全文翻譯完成（標題＋全部 ${analysis.paragraphs.length} 段雙語對照 · 用緊 ${window._lastAiProvider || 'AI'}）！`;
         if (typeof trackDailyActivity === 'function') trackDailyActivity('reading', true);
     } catch (err) {
         console.error('News analysis failed:', err);
@@ -459,40 +776,29 @@ ${articleSnippet}
         const friendly = typeof aiErrorMessage === 'function' ? aiErrorMessage(err) : raw;
         status.textContent = `❌ 拆解失敗：${friendly}`;
     } finally {
-        btn.disabled = false;
-        btn.classList.remove('opacity-50');
+        if (btn) { btn.disabled = false; btn.classList.remove('opacity-50'); }
+        if (reBtn) { reBtn.disabled = false; reBtn.classList.remove('opacity-50'); }
     }
 }
 
-// ---------- Render analysis ----------
-function renderNewsAnalysis(a) {
-    window._currentNewsAnalysis = a;
-    document.getElementById('news-analysis').classList.remove('hidden');
-    document.getElementById('news-reader-fun-title').textContent = a.fun_title ? `💡 ${a.fun_title}` : '';
-
-    const sum = document.getElementById('news-summary');
-    sum.innerHTML = (a.summary || []).map(s => `<li class="flex gap-2"><span>•</span><span>${escapeNewsHtml(s)}</span></li>`).join('');
-
-    const vocab = document.getElementById('news-vocab');
-    vocab.innerHTML = '';
-    (a.vocab || []).forEach((v, i) => {
-        const row = document.createElement('div');
-        row.className = 'flex items-center gap-2 border rounded-xl px-3 py-2.5 bg-slate-50';
-        row.innerHTML = `
-            <div class="flex-1 min-w-0">
-                <span class="thai-font font-bold text-slate-800">${escapeNewsHtml(v.th)}</span>
-                <span class="text-xs text-slate-400 ml-2">${escapeNewsHtml(v.pron || '')}</span>
-                <div class="text-xs text-slate-500">${escapeNewsHtml(v.zh || '')}</div>
-            </div>
-            <button class="text-lg px-1" title="聽發音" onclick="playAudio(newsVocabTh(${i}))">🔊</button>
-            <button class="text-lg px-1" title="加入生字重溫" onclick="addNewsVocabToSrs(${i}, this)">＋</button>`;
-        vocab.appendChild(row);
+// ---------- Render Analysis & Bilingual Paragraphs ----------
+function toggleAllNewsTranslations() {
+    newsShowAllTranslations = !newsShowAllTranslations;
+    const btn = document.getElementById('news-toggle-all-zh-btn');
+    if (btn) btn.textContent = newsShowAllTranslations ? '🙈 隱藏全部翻譯' : '👁️ 顯示全部翻譯';
+    document.querySelectorAll('.news-para-zh-box').forEach(el => {
+        el.classList.toggle('hidden', !newsShowAllTranslations);
     });
-    window._newsVocab = a.vocab || [];
+}
 
+function renderNewsParagraphsOnly(paragraphs) {
     const paras = document.getElementById('news-paragraphs');
+    const badge = document.getElementById('news-para-count-badge');
+    if (badge) badge.textContent = `共 ${paragraphs.length} 段`;
+    if (!paras) return;
     paras.innerHTML = '';
-    (a.paragraphs || []).forEach((p, i) => {
+
+    (paragraphs || []).forEach((p, i) => {
         const block = document.createElement('div');
         block.className = 'border rounded-2xl overflow-hidden bg-white';
 
@@ -500,7 +806,7 @@ function renderNewsAnalysis(a) {
         topRow.className = 'p-4 flex items-start gap-3';
 
         const textWrap = document.createElement('div');
-        textWrap.className = 'flex-1 thai-font text-base text-slate-800 leading-loose';
+        textWrap.className = 'flex-1 thai-font text-base text-slate-900 leading-loose';
         const tag = document.createElement('span');
         tag.className = 'inline-block text-xs font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md mr-2';
         tag.textContent = `第${i + 1}段`;
@@ -526,7 +832,7 @@ function renderNewsAnalysis(a) {
         const toggleBtn = document.createElement('button');
         toggleBtn.type = 'button';
         toggleBtn.className = 'px-2.5 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 transition';
-        toggleBtn.textContent = '💬 解說';
+        toggleBtn.textContent = '中譯';
 
         btnCol.appendChild(audioBtn);
         btnCol.appendChild(toggleBtn);
@@ -534,14 +840,50 @@ function renderNewsAnalysis(a) {
         topRow.appendChild(btnCol);
 
         const zhDiv = document.createElement('div');
-        zhDiv.className = 'hidden border-t bg-sky-50/60 p-4 text-sm text-slate-600 leading-relaxed';
-        zhDiv.textContent = `💬 ${p.zh || ''}`;
+        zhDiv.className = `news-para-zh-box border-t bg-sky-50/70 px-4 py-3 text-sm text-slate-700 leading-relaxed space-y-1.5 ${newsShowAllTranslations ? '' : 'hidden'}`;
+        zhDiv.innerHTML = `
+            <div class="font-medium text-slate-800">${escapeNewsHtml(p.zh || '')}</div>
+            ${p.note ? `<div class="text-xs text-sky-800 bg-white/80 border border-sky-100 rounded-lg px-2.5 py-1.5">💡 ${escapeNewsHtml(p.note)}</div>` : ''}`;
         toggleBtn.onclick = () => zhDiv.classList.toggle('hidden');
 
         block.appendChild(topRow);
         block.appendChild(zhDiv);
         paras.appendChild(block);
     });
+}
+
+function renderNewsAnalysis(a) {
+    window._currentNewsAnalysis = a;
+    document.getElementById('news-analysis').classList.remove('hidden');
+
+    const titleZhEl = document.getElementById('news-reader-title-zh');
+    if (titleZhEl && a.title_zh) {
+        titleZhEl.textContent = `🌐 ${a.title_zh}`;
+        titleZhEl.classList.remove('hidden');
+    }
+    document.getElementById('news-reader-fun-title').textContent = a.fun_title ? `💡 亮點導讀：${a.fun_title}` : '';
+
+    const sum = document.getElementById('news-summary');
+    sum.innerHTML = (a.summary || []).map(s => `<li class="flex gap-2"><span>•</span><span>${escapeNewsHtml(s)}</span></li>`).join('');
+
+    const vocab = document.getElementById('news-vocab');
+    vocab.innerHTML = '';
+    (a.vocab || []).forEach((v, i) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 border rounded-xl px-3 py-2.5 bg-slate-50';
+        row.innerHTML = `
+            <div class="flex-1 min-w-0">
+                <span class="thai-font font-bold text-slate-800">${escapeNewsHtml(v.th)}</span>
+                <span class="text-xs text-slate-400 ml-2">${escapeNewsHtml(v.pron || '')}</span>
+                <div class="text-xs text-slate-500">${escapeNewsHtml(v.zh || '')}</div>
+            </div>
+            <button class="text-lg px-1" title="聽發音" onclick="playAudio(newsVocabTh(${i}))">🔊</button>
+            <button class="text-lg px-1" title="加入生字重溫" onclick="addNewsVocabToSrs(${i}, this)">＋</button>`;
+        vocab.appendChild(row);
+    });
+    window._newsVocab = a.vocab || [];
+
+    renderNewsParagraphsOnly(a.paragraphs || []);
 
     const quiz = document.getElementById('news-quiz');
     quiz.innerHTML = '';

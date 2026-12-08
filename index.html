@@ -1142,9 +1142,9 @@
         <section id="news" class="section hidden">
             <div class="flex flex-wrap justify-between items-end gap-4 mb-6">
                 <div>
-                    <div class="text-xs font-bold text-sky-700 uppercase tracking-widest">Real Thai News · 一魚四吃</div>
+                    <div class="text-xs font-bold text-sky-700 uppercase tracking-widest">Real Thai News · 全文雙語＋一魚四吃</div>
                     <h2 class="text-3xl font-black text-slate-900 mt-1">📰 新聞教室</h2>
-                    <p class="text-sm text-slate-500 mt-2">讀一篇真實泰文新聞，同時完成「點字閱讀 → 語音跟聽 → 30秒複述 → 詞彙短評」！</p>
+                    <p class="text-sm text-slate-500 mt-2">抓取完整泰文新聞，標題連同全文每一段都會完整翻譯成繁體中文，再配合點字查詞、跟聽、口述與短評！</p>
                 </div>
                 <button onclick="showSection('reading')" class="text-xs font-bold text-slate-500 hover:text-cyan-700">← 返回閱讀練習</button>
             </div>
@@ -1156,10 +1156,11 @@
                     <button onclick="loadNewsFeed('bbc')" data-nsrc="bbc" class="news-src px-4 py-2 rounded-full text-xs font-bold bg-slate-900 text-white">BBC Thai</button>
                     <button onclick="loadNewsFeed('thairath')" data-nsrc="thairath" class="news-src px-4 py-2 rounded-full text-xs font-bold bg-white border text-slate-600">ไทยรัฐ Thairath</button>
                     <button onclick="loadNewsFeed(newsSource, true)" class="px-3 py-2 rounded-full text-xs font-bold bg-white border text-slate-600" title="重新載入">↻</button>
+                    <button id="news-translate-list-btn" onclick="translateAllNewsHeadlines(true)" class="px-3.5 py-2 rounded-full text-xs font-bold bg-sky-700 text-white hover:bg-sky-800 transition">🌐 翻譯全部標題</button>
                     <span id="news-feed-status" class="text-xs text-slate-400"></span>
                 </div>
                 <div class="mb-5 bg-white border rounded-2xl p-4">
-                    <div class="text-xs font-bold text-slate-500 mb-2">📋 或者：貼上任何泰文新聞網址 / 原文 <span class="font-normal text-slate-400">（ไทยรัฐ 有防火牆擋自動抓取，可以人手複製原文貼上，一樣上到課）</span></div>
+                    <div class="text-xs font-bold text-slate-500 mb-2">📋 或者：貼上任何泰文新聞網址 / 原文 <span class="font-normal text-slate-400">（ไทยรัฐ 有防火牆擋自動抓取，可以人手複製原文貼上，一樣完整全文翻譯）</span></div>
                     <textarea id="news-manual-input" rows="2" class="w-full p-3 border rounded-xl text-sm thai-font" placeholder="貼上 https:// 新聞網址，或者直接貼泰文原文…"></textarea>
                     <button onclick="openNewsManual()" class="mt-2 px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold">開始上課</button>
                 </div>
@@ -1174,16 +1175,22 @@
                     <div class="flex flex-wrap items-center gap-2 mb-2">
                         <span id="news-reader-source" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 uppercase"></span>
                         <span id="news-reader-date" class="text-[10px] text-slate-400"></span>
+                        <span id="news-reader-meta" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 hidden"></span>
                     </div>
-                    <h3 id="news-reader-title" class="thai-font text-2xl font-black text-slate-900 leading-snug"></h3>
-                    <p id="news-reader-fun-title" class="text-base text-amber-600 font-bold mt-2"></p>
+                    <div class="flex items-start gap-2">
+                        <h3 id="news-reader-title" class="flex-1 thai-font text-2xl font-black text-slate-900 leading-snug"></h3>
+                        <button type="button" onclick="playNewsHeadlineAudio()" class="shrink-0 px-3 py-1.5 bg-sky-50 text-sky-700 rounded-xl text-xs font-bold hover:bg-sky-100 transition" title="聽標題發音">🔊 標題</button>
+                    </div>
+                    <p id="news-reader-title-zh" class="hidden text-lg font-bold text-sky-900 bg-sky-50 border border-sky-100 rounded-2xl px-4 py-2.5 mt-3 leading-snug"></p>
+                    <p id="news-reader-fun-title" class="text-sm text-amber-700 font-bold mt-2"></p>
                     <div class="mt-4 flex flex-wrap gap-2">
-                        <button onclick="analyzeNewsArticle()" id="news-analyze-btn" class="px-5 py-2.5 bg-sky-700 text-white rounded-xl text-sm font-bold hover:bg-sky-800 transition">🤖 AI 老師拆解呢篇新聞</button>
-                        <button onclick="toggleNewsRawText()" class="px-4 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-sm font-bold hover:bg-slate-200 transition">📄 原文</button>
+                        <button onclick="analyzeNewsArticle(false)" id="news-analyze-btn" class="px-5 py-2.5 bg-sky-700 text-white rounded-xl text-sm font-bold hover:bg-sky-800 transition">🤖 AI 全文翻譯及拆解</button>
+                        <button onclick="analyzeNewsArticle(true)" id="news-reanalyze-btn" class="px-4 py-2.5 bg-amber-50 text-amber-800 border border-amber-200 rounded-xl text-sm font-bold hover:bg-amber-100 transition">🔄 重新完整翻譯</button>
+                        <button onclick="toggleNewsRawText()" class="px-4 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-sm font-bold hover:bg-slate-200 transition">📄 純原文</button>
                         <a id="news-reader-link" href="#" target="_blank" rel="noopener" class="px-4 py-2.5 bg-slate-100 text-slate-600 rounded-xl text-sm font-bold hover:bg-slate-200 transition">↗ 原網站</a>
                     </div>
                     <div id="news-raw-text" class="hidden mt-4 thai-font text-sm text-slate-600 bg-slate-50 p-4 rounded-2xl leading-loose whitespace-pre-wrap max-h-72 overflow-y-auto"></div>
-                    <div id="news-analyze-status" class="text-xs text-slate-400 mt-3"></div>
+                    <div id="news-analyze-status" class="text-xs text-slate-500 mt-3 font-medium"></div>
                 </div>
 
                 <div id="news-analysis" class="hidden mt-6 space-y-6">
@@ -1198,11 +1205,17 @@
                         <p class="text-xs text-slate-400 mb-4">撳 🔊 聽發音，撳 ＋ 連埋中文解釋同拼音一齊存入生字重溫</p>
                         <div id="news-vocab" class="grid gap-2 sm:grid-cols-2"></div>
                     </div>
-                    <!-- 逐段導讀 -->
+                    <!-- 全文逐段雙語對照 -->
                     <div class="bg-white border rounded-3xl p-6">
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                            <h4 class="font-black text-slate-800">📖 逐段導讀（點任何泰文字可查詞，撳「解說」睇中文）</h4>
-                            <button type="button" onclick="playAllNewsParagraphs()" class="px-3.5 py-1.5 bg-sky-700 text-white rounded-xl text-xs font-bold hover:bg-sky-800">🎧 連播全部重點段</button>
+                            <div>
+                                <h4 class="font-black text-slate-800">📖 全文逐段雙語對照 <span id="news-para-count-badge" class="text-xs font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full ml-1"></span></h4>
+                                <p class="text-xs text-slate-400 mt-1">完整保留每一段泰文原文＋全段中文翻譯（點任何泰文字即查字存 SRS）</p>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button id="news-toggle-all-zh-btn" type="button" onclick="toggleAllNewsTranslations()" class="px-3 py-1.5 bg-slate-100 text-slate-700 rounded-xl text-xs font-bold hover:bg-slate-200">🙈 隱藏全部翻譯</button>
+                                <button type="button" onclick="playAllNewsParagraphs()" class="px-3.5 py-1.5 bg-sky-700 text-white rounded-xl text-xs font-bold hover:bg-sky-800">🎧 連播全文</button>
+                            </div>
                         </div>
                         <div id="news-paragraphs" class="space-y-3"></div>
                     </div>

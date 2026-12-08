@@ -1154,11 +1154,46 @@ function initNewsFourSkillExtensions(analysis) {
     if (commentFb) { commentFb.classList.add('hidden'); commentFb.innerHTML = ''; }
 }
 
+let _newsPlayingAll = false;
+let _newsPlayQueue = [];
+
 function playAllNewsParagraphs() {
+    if (!('speechSynthesis' in window)) return;
+    if (_newsPlayingAll) {
+        _newsPlayingAll = false;
+        _newsPlayQueue = [];
+        window.speechSynthesis.cancel();
+        return;
+    }
     const a = window._currentNewsAnalysis;
     if (!a || !a.paragraphs?.length) return;
-    const combined = a.paragraphs.map(p => p.th).filter(Boolean).join('。 ');
-    if (typeof playAudio === 'function') playAudio(combined);
+    const items = [];
+    if (typeof currentArticle !== 'undefined' && currentArticle?.title) {
+        items.push(currentArticle.title);
+    }
+    a.paragraphs.forEach(p => { if (p.th) items.push(p.th); });
+    if (!items.length) return;
+
+    window.speechSynthesis.cancel();
+    _newsPlayingAll = true;
+    _newsPlayQueue = items.slice();
+    const rate = typeof getPreferredTtsRate === 'function' ? getPreferredTtsRate() : 0.9;
+    const thaiVoice = (window.speechSynthesis.getVoices() || []).find(v => v.lang && v.lang.toLowerCase().includes('th'));
+
+    const speakNext = () => {
+        if (!_newsPlayingAll || !_newsPlayQueue.length) {
+            _newsPlayingAll = false;
+            return;
+        }
+        const u = new SpeechSynthesisUtterance(_newsPlayQueue.shift());
+        u.lang = 'th-TH';
+        u.rate = rate;
+        if (thaiVoice) u.voice = thaiVoice;
+        u.onend = speakNext;
+        u.onerror = () => { _newsPlayingAll = false; };
+        window.speechSynthesis.speak(u);
+    };
+    speakNext();
     if (typeof trackDailyActivity === 'function') trackDailyActivity('listening', true);
 }
 
