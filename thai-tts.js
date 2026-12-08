@@ -46,7 +46,8 @@ function getTtsConfig() {
         azureRegion: 'eastasia',
         azureVoice: 'th-TH-PremwadeeNeural',
         elevenKey: '',
-        elevenModel: 'eleven_flash_v2_5',
+        elevenModel: 'eleven_v4',
+        elevenCustomModelId: '',
         elevenVoice: 'EXAVITQu4vr4xnSDxMaL',
         elevenCustomVoiceId: ''
     };
@@ -222,17 +223,34 @@ async function fetchAzureTtsBlobUrl(text, rate, cfg) {
     return url;
 }
 
+function resolveElevenModelId(cfg) {
+    if (cfg.elevenModel === 'custom') {
+        return String(cfg.elevenCustomModelId || '').trim() || 'eleven_v4';
+    }
+    return String(cfg.elevenModel || 'eleven_v4').trim();
+}
+
 async function fetchElevenLabsBlobUrl(text, cfg) {
     const key = String(cfg.elevenKey || '').trim();
     const voiceId = cfg.elevenVoice === 'custom'
         ? String(cfg.elevenCustomVoiceId || '').trim()
         : String(cfg.elevenVoice || 'EXAVITQu4vr4xnSDxMaL').trim();
-    const modelId = String(cfg.elevenModel || 'eleven_flash_v2_5').trim();
+    const modelId = resolveElevenModelId(cfg);
     if (!key) throw new Error('尚未填入 ElevenLabs API Key');
     if (!voiceId) throw new Error('尚未填寫 ElevenLabs Voice ID');
 
     const cacheKey = `el:${modelId}:${voiceId}:${text}`;
     if (_ttsAudioCache.has(cacheKey)) return _ttsAudioCache.get(cacheKey);
+
+    const payload = {
+        text,
+        model_id: modelId,
+        voice_settings: { stability: 0.5, similarity_boost: 0.75 }
+    };
+    // Lock native Thai accent for v4 / v4 Turbo / v3 / Flash v2.5 (Multilingual v2 auto-detects)
+    if (modelId !== 'eleven_multilingual_v2') {
+        payload.language_code = 'th';
+    }
 
     const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
         method: 'POST',
@@ -241,16 +259,12 @@ async function fetchElevenLabsBlobUrl(text, cfg) {
             'Content-Type': 'application/json',
             'Accept': 'audio/mpeg'
         },
-        body: JSON.stringify({
-            text,
-            model_id: modelId,
-            voice_settings: { stability: 0.5, similarity_boost: 0.75 }
-        })
+        body: JSON.stringify(payload)
     });
     if (!res.ok) {
         const errObj = await res.json().catch(() => ({}));
         const detail = errObj?.detail?.message || errObj?.detail || `HTTP ${res.status}`;
-        throw new Error(`ElevenLabs：${detail}`);
+        throw new Error(`ElevenLabs (${modelId})：${detail}`);
     }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
@@ -336,7 +350,8 @@ function getActiveTtsBadgeText() {
         return `🔊 Azure · ${shortName || 'Neural'}`;
     }
     if (cfg.engine === 'elevenlabs' && cfg.elevenKey) {
-        return `🔊 ElevenLabs AI`;
+        const m = resolveElevenModelId(cfg).replace(/^eleven_/, '').replace(/_/g, ' ');
+        return `🔊 ElevenLabs · ${m}`;
     }
     const best = pickBestBrowserThaiVoice(cfg.browserVoiceURI);
     if (best) {
@@ -397,9 +412,11 @@ function openTtsSettingsModal() {
     document.getElementById('tts-azure-region').value = cfg.azureRegion || 'eastasia';
     document.getElementById('tts-azure-voice').value = cfg.azureVoice || 'th-TH-PremwadeeNeural';
     document.getElementById('tts-el-key').value = cfg.elevenKey || '';
-    document.getElementById('tts-el-model').value = cfg.elevenModel || 'eleven_flash_v2_5';
+    document.getElementById('tts-el-model').value = cfg.elevenModel || 'eleven_v4';
+    document.getElementById('tts-el-custom-model').value = cfg.elevenCustomModelId || '';
     document.getElementById('tts-el-voice').value = cfg.elevenVoice || 'EXAVITQu4vr4xnSDxMaL';
     document.getElementById('tts-el-custom-id').value = cfg.elevenCustomVoiceId || '';
+    toggleElevenCustomModelInput();
     toggleElevenCustomVoiceInput();
 
     const status = document.getElementById('tts-modal-status');
@@ -427,6 +444,11 @@ function selectTtsEngineInModal(engine) {
     });
 }
 
+function toggleElevenCustomModelInput() {
+    const val = document.getElementById('tts-el-model')?.value;
+    document.getElementById('tts-el-custom-model-wrap')?.classList.toggle('hidden', val !== 'custom');
+}
+
 function toggleElevenCustomVoiceInput() {
     const val = document.getElementById('tts-el-voice')?.value;
     document.getElementById('tts-el-custom-wrap')?.classList.toggle('hidden', val !== 'custom');
@@ -440,7 +462,8 @@ function readTtsFormConfig() {
         azureRegion: document.getElementById('tts-azure-region')?.value || 'eastasia',
         azureVoice: document.getElementById('tts-azure-voice')?.value || 'th-TH-PremwadeeNeural',
         elevenKey: (document.getElementById('tts-el-key')?.value || '').trim(),
-        elevenModel: document.getElementById('tts-el-model')?.value || 'eleven_flash_v2_5',
+        elevenModel: document.getElementById('tts-el-model')?.value || 'eleven_v4',
+        elevenCustomModelId: (document.getElementById('tts-el-custom-model')?.value || '').trim(),
         elevenVoice: document.getElementById('tts-el-voice')?.value || 'EXAVITQu4vr4xnSDxMaL',
         elevenCustomVoiceId: (document.getElementById('tts-el-custom-id')?.value || '').trim()
     };
@@ -576,10 +599,14 @@ function ensureTtsModalExists() {
                 <div id="tts-panel-elevenlabs" class="hidden p-4 bg-violet-50/60 border border-violet-200 rounded-2xl space-y-3">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-xs font-bold text-slate-700 mb-1">模型</label>
-                            <select id="tts-el-model" class="w-full p-2.5 bg-white border rounded-xl text-xs font-bold">
-                                <option value="eleven_flash_v2_5">⚡ Flash v2.5（超快・額度慳一半）</option>
-                                <option value="eleven_multilingual_v2">🎵 Multilingual v2（最高音質）</option>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">模型 (Model)</label>
+                            <select id="tts-el-model" onchange="toggleElevenCustomModelInput()" class="w-full p-2.5 bg-white border rounded-xl text-xs font-bold">
+                                <option value="eleven_v4">🌟 Eleven v4（最新旗艦・最逼真泰語口音）</option>
+                                <option value="eleven_v4_turbo">⚡ Eleven v4 Turbo（v4 低延遲實時版）</option>
+                                <option value="eleven_v3">🎭 Eleven v3（高表現力多語言）</option>
+                                <option value="eleven_flash_v2_5">💨 Flash v2.5（極速・額度慳一半）</option>
+                                <option value="eleven_multilingual_v2">🎵 Multilingual v2（穩定長文）</option>
+                                <option value="custom">✨ 自訂 Model ID…</option>
                             </select>
                         </div>
                         <div>
@@ -588,6 +615,10 @@ function ensureTtsModalExists() {
                                 ${ELEVENLABS_PRESET_VOICES.map(v => `<option value="${v.id}">${v.label}</option>`).join('')}
                             </select>
                         </div>
+                    </div>
+                    <div id="tts-el-custom-model-wrap" class="hidden">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">自訂 Model ID</label>
+                        <input id="tts-el-custom-model" type="text" placeholder="例如：eleven_v4 或其他官方 model_id" class="w-full p-2.5 bg-white border rounded-xl text-sm">
                     </div>
                     <div id="tts-el-custom-wrap" class="hidden">
                         <label class="block text-xs font-bold text-slate-700 mb-1">自訂 Voice ID（可喺 ElevenLabs Voice Library 搜尋 "Thai" 複製 Voice ID）</label>
@@ -598,7 +629,7 @@ function ensureTtsModalExists() {
                         <input id="tts-el-key" type="password" placeholder="貼上 sk_ 開頭嘅 ElevenLabs API Key" class="w-full p-2.5 bg-white border rounded-xl text-sm outline-none focus:ring-2 focus:ring-violet-500">
                     </div>
                     <div class="text-[11px] text-slate-600 bg-white border border-violet-100 rounded-xl p-2.5">
-                        💡 去 <a href="https://elevenlabs.io" target="_blank" rel="noopener" class="underline text-violet-700 font-bold">elevenlabs.io</a> 免費註冊即送每月 10,000 額度；揀 <b>Flash v2.5</b> 可讀約 20,000 泰文字！
+                        💡 去 <a href="https://elevenlabs.io" target="_blank" rel="noopener" class="underline text-violet-700 font-bold">elevenlabs.io</a> 免費註冊即送每月 10,000 額度；<b>Eleven v4 / v4 Turbo</b> 支援 90+ 語言並已自動鎖定地道泰語口音（<code>language_code: "th"</code>）！
                     </div>
                 </div>
 
