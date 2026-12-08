@@ -105,8 +105,13 @@ function openWordPopover(word, anchorEl, contextSentence, overrideMeaning) {
 
     const aiExtra = document.getElementById('pop-word-ai-extra');
     if (aiExtra) {
-        aiExtra.classList.add('hidden');
-        aiExtra.innerHTML = '';
+        if (info && info.remark) {
+            aiExtra.classList.remove('hidden');
+            aiExtra.innerHTML = `<div class="text-xs text-amber-900 leading-relaxed">📝 <b>你嘅生字筆記：</b>${escHtml(info.remark)}</div>`;
+        } else {
+            aiExtra.classList.add('hidden');
+            aiExtra.innerHTML = '';
+        }
     }
 
     pop.classList.remove('hidden');

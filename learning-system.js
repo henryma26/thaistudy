@@ -325,8 +325,28 @@ function lookupWordInfo(word) {
     const traditional = (srsEntry && srsEntry.meaning) || (custom && custom.traditional) || (curated && curated.traditional) || (base && base.traditional) || '';
     const pronunciation = (srsEntry && srsEntry.pron) || (custom && custom.pronunciation) || (curated && curated.pronunciation) || (base && base.pronunciation) || '';
     const category = (srsEntry && srsEntry.category) || (custom && custom.category) || (curated && curated.category) || (base && base.category) || '';
-    if (!traditional && !pronunciation && !base && !custom && !curated) return null;
-    return { thai: key, traditional, pronunciation, category };
+    const remark = (base && base.remark) || (custom && custom.remark) || '';
+    if (!traditional && !pronunciation && !remark && !base && !custom && !curated) return null;
+    return { thai: key, traditional, pronunciation, category, remark };
+}
+
+function addCategoryToSrs(catName, btn) {
+    if (typeof vocabularyDataList === 'undefined') return;
+    const list = vocabularyDataList.filter(w => w.category === catName && w.thai);
+    let added = 0;
+    list.forEach(w => {
+        const before = !!getSrs()[w.thai];
+        srsAddWord(w.thai, { meaning: w.traditional || '', pron: w.pronunciation || '', category: w.category || catName });
+        if (!before) added++;
+    });
+    srsQueue = [];
+    renderSrsSession();
+    updateLearningWidgets();
+    if (btn) {
+        const old = btn.innerHTML;
+        btn.innerHTML = `<div class="font-bold text-sm text-emerald-700">${added > 0 ? `✓ 已加入 ${added} 個新字` : '✓ 全部已在 SRS'}</div>`;
+        setTimeout(() => { btn.innerHTML = old; }, 2200);
+    }
 }
 
 function getSrs() {
@@ -431,7 +451,8 @@ function searchVocabForSrs() {
             if (matches.length >= 12) break;
             if ((w.thai && w.thai.toLowerCase().includes(q)) ||
                 (w.traditional && w.traditional.toLowerCase().includes(q)) ||
-                (w.pronunciation && w.pronunciation.toLowerCase().includes(q))) {
+                (w.pronunciation && w.pronunciation.toLowerCase().includes(q)) ||
+                (w.remark && w.remark.toLowerCase().includes(q))) {
                 matches.push(w);
             }
         }
@@ -451,6 +472,7 @@ function searchVocabForSrs() {
                 <span class="thai-font font-bold text-slate-800">${String(w.thai).replace(/</g, '&lt;')}</span>
                 ${w.pronunciation ? `<span class="text-xs text-slate-400 ml-1">${String(w.pronunciation).replace(/</g, '&lt;')}</span>` : ''}
                 <div class="text-xs text-slate-600 truncate">${String(w.traditional || '').replace(/</g, '&lt;')}</div>
+                ${w.remark ? `<div class="text-[11px] text-amber-700 truncate mt-0.5">📝 ${String(w.remark).replace(/</g, '&lt;')}</div>` : ''}
             </div>
             <div class="flex items-center gap-1 shrink-0">
                 <button type="button" class="px-2 py-1 rounded-lg bg-white border text-xs">🔊</button>
@@ -554,6 +576,16 @@ function renderSrsCard() {
     const meaning = info && info.traditional ? info.traditional : '（未有釋義：可點翻面或問 AI）';
     const pron = info && info.pronunciation ? info.pronunciation : '';
     const cat = info && info.category ? info.category : '生字庫';
+    const remarkEl = document.getElementById('srs-card-remark');
+    if (remarkEl) {
+        if (info && info.remark) {
+            remarkEl.textContent = `📝 筆記：${info.remark}`;
+            remarkEl.classList.remove('hidden');
+        } else {
+            remarkEl.textContent = '';
+            remarkEl.classList.add('hidden');
+        }
+    }
 
     document.getElementById('srs-card-cat').textContent = cat;
     document.getElementById('srs-progress-text').textContent = `第 ${srsIndex + 1} / ${srsQueue.length} 個`;
