@@ -11,27 +11,70 @@ function showSection(sectionId) {
     if (sectionId === 'review' && typeof startErrorReview === 'function') startErrorReview();
     if (sectionId === 'news' && typeof autoLoadNews === 'function') autoLoadNews();
     if (sectionId === 'explain' && typeof focusExplainInput === 'function') focusExplainInput();
+    if (sectionId === 'dashboard' && typeof renderDashboardAnalytics === 'function') renderDashboardAnalytics();
+    if (typeof closeWordPopover === 'function') closeWordPopover();
 }
 
-// --- 3. AUDIO LOGIC ---
+// --- 3. AUDIO & THAI SEGMENTATION LOGIC ---
 let voices = [];
-function loadVoices() { 
-    voices = window.speechSynthesis.getVoices(); 
+function loadVoices() {
+    voices = window.speechSynthesis.getVoices();
 }
 if ('speechSynthesis' in window) {
     loadVoices();
     window.speechSynthesis.onvoiceschanged = loadVoices;
 }
 
-function playAudio(text) {
-    if (!('speechSynthesis' in window)) return;
+function getPreferredTtsRate() {
+    const saved = parseFloat(localStorage.getItem('thai_tts_rate'));
+    return Number.isFinite(saved) && saved >= 0.5 && saved <= 1.5 ? saved : 0.9;
+}
+
+function setPreferredTtsRate(rate) {
+    const parsed = parseFloat(rate);
+    if (!Number.isFinite(parsed)) return;
+    localStorage.setItem('thai_tts_rate', String(parsed));
+    document.querySelectorAll('.tts-rate-select').forEach(el => {
+        el.value = String(parsed);
+    });
+}
+
+function playAudio(text, customRate) {
+    if (!('speechSynthesis' in window) || !text) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'th-TH';
-    utterance.rate = 0.8;
-    const thaiVoice = voices.find(v => v.lang.includes('TH'));
+    utterance.rate = typeof customRate === 'number' ? customRate : getPreferredTtsRate();
+    const thaiVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('th'));
     if (thaiVoice) utterance.voice = thaiVoice;
     window.speechSynthesis.speak(utterance);
+}
+
+let _thaiWordSegmenter = null;
+function segmentThaiText(text) {
+    const str = String(text || '');
+    if (!str) return [];
+    try {
+        if (!_thaiWordSegmenter && typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+            _thaiWordSegmenter = new Intl.Segmenter('th', { granularity: 'word' });
+        }
+        if (_thaiWordSegmenter) {
+            return Array.from(_thaiWordSegmenter.segment(str)).map(s => ({
+                segment: s.segment,
+                isWordLike: !!s.isWordLike
+            }));
+        }
+    } catch (e) {
+        console.warn('Thai segmenter fallback:', e);
+    }
+    return str.split(/(\s+)/).filter(Boolean).map(seg => ({
+        segment: seg,
+        isWordLike: /[\u0E00-\u0E7FA-Za-z0-9]/.test(seg)
+    }));
+}
+
+function countThaiWords(text) {
+    return segmentThaiText(text).filter(s => s.isWordLike && /[\u0E00-\u0E7FA-Za-z0-9]/.test(s.segment)).length;
 }
 
 // --- 4. CARD CREATION ---
@@ -149,6 +192,9 @@ function saveNote() {
 
     myNotes.unshift(newNote);
     localStorage.setItem('thai_notes', JSON.stringify(myNotes));
+    if (typeof srsAddWord === 'function') {
+        srsAddWord(thai, { meaning: trad, pron: '', category: '生字筆記' });
+    }
     
     // Clear inputs
     document.getElementById('note-thai').value = '';
@@ -160,6 +206,16 @@ function saveNote() {
 
 function loadNotes() {
     renderNotes();
+}
+
+function addNoteToSrs(id, btn) {
+    const note = myNotes.find(n => n.id === id);
+    if (!note || typeof srsAddWord !== 'function') return;
+    srsAddWord(note.thai, { meaning: note.trad, pron: '', category: '生字筆記' });
+    if (btn) {
+        btn.textContent = '✓ 已入 SRS';
+        btn.disabled = true;
+    }
 }
 
 function renderNotes() {
@@ -182,13 +238,14 @@ function renderNotes() {
                 </svg>
             </button>
             <div class="flex justify-between items-start mb-2">
-                <div class="thai-font text-3xl text-indigo-900">${note.thai}</div>
-                <button onclick="playAudio('${note.thai}')" class="text-indigo-400 hover:text-indigo-600 transition">🔊</button>
+                <div class="thai-font text-3xl text-indigo-900">${escapeSpeakingHtml(note.thai)}</div>
+                <button onclick="playAudio('${String(note.thai).replace(/'/g, "\\'")}')" class="text-indigo-400 hover:text-indigo-600 transition">🔊</button>
             </div>
-            <div class="text-lg font-bold text-slate-700 mb-2">${note.trad}</div>
-            ${note.context ? `<div class="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg italic border-l-2 border-indigo-200">${note.context}</div>` : ''}
-            <div class="text-[10px] text-slate-300 mt-3 flex justify-between items-center">
-                <span>Added on ${note.date}</span>
+            <div class="text-lg font-bold text-slate-700 mb-2">${escapeSpeakingHtml(note.trad)}</div>
+            ${note.context ? `<div class="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg italic border-l-2 border-indigo-200">${escapeSpeakingHtml(note.context)}</div>` : ''}
+            <div class="text-[10px] text-slate-400 mt-3 flex justify-between items-center">
+                <span>Added on ${escapeSpeakingHtml(note.date)}</span>
+                <button onclick="addNoteToSrs(${note.id}, this)" class="px-2 py-1 rounded-lg bg-amber-50 text-amber-700 font-bold hover:bg-amber-100 transition">＋ 加入 SRS</button>
             </div>
         </div>
     `).join('');

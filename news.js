@@ -466,6 +466,7 @@ ${articleSnippet}
 
 // ---------- Render analysis ----------
 function renderNewsAnalysis(a) {
+    window._currentNewsAnalysis = a;
     document.getElementById('news-analysis').classList.remove('hidden');
     document.getElementById('news-reader-fun-title').textContent = a.fun_title ? `💡 ${a.fun_title}` : '';
 
@@ -493,12 +494,52 @@ function renderNewsAnalysis(a) {
     paras.innerHTML = '';
     (a.paragraphs || []).forEach((p, i) => {
         const block = document.createElement('div');
-        block.className = 'border rounded-2xl overflow-hidden';
-        block.innerHTML = `
-            <button class="w-full text-left p-4 thai-font text-sm text-slate-700 leading-loose hover:bg-sky-50 transition" onclick="this.nextElementSibling.classList.toggle('hidden')">
-                <span class="text-xs font-bold text-sky-600 mr-2">第${i + 1}段</span>${escapeNewsHtml(p.th)}
-            </button>
-            <div class="hidden border-t bg-sky-50/60 p-4 text-sm text-slate-600 leading-relaxed">💬 ${escapeNewsHtml(p.zh)}</div>`;
+        block.className = 'border rounded-2xl overflow-hidden bg-white';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'p-4 flex items-start gap-3';
+
+        const textWrap = document.createElement('div');
+        textWrap.className = 'flex-1 thai-font text-base text-slate-800 leading-loose';
+        const tag = document.createElement('span');
+        tag.className = 'inline-block text-xs font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md mr-2';
+        tag.textContent = `第${i + 1}段`;
+        textWrap.appendChild(tag);
+
+        const bodySpan = document.createElement('span');
+        if (typeof renderClickableThai === 'function') {
+            renderClickableThai(bodySpan, p.th || '');
+        } else {
+            bodySpan.textContent = p.th || '';
+        }
+        textWrap.appendChild(bodySpan);
+
+        const btnCol = document.createElement('div');
+        btnCol.className = 'flex flex-col gap-1.5 shrink-0';
+
+        const audioBtn = document.createElement('button');
+        audioBtn.type = 'button';
+        audioBtn.className = 'px-2.5 py-1.5 bg-sky-50 text-sky-700 rounded-lg text-xs font-bold hover:bg-sky-100 transition';
+        audioBtn.textContent = '🔊 聽';
+        audioBtn.onclick = () => playAudio(p.th || '');
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'px-2.5 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 transition';
+        toggleBtn.textContent = '💬 解說';
+
+        btnCol.appendChild(audioBtn);
+        btnCol.appendChild(toggleBtn);
+        topRow.appendChild(textWrap);
+        topRow.appendChild(btnCol);
+
+        const zhDiv = document.createElement('div');
+        zhDiv.className = 'hidden border-t bg-sky-50/60 p-4 text-sm text-slate-600 leading-relaxed';
+        zhDiv.textContent = `💬 ${p.zh || ''}`;
+        toggleBtn.onclick = () => zhDiv.classList.toggle('hidden');
+
+        block.appendChild(topRow);
+        block.appendChild(zhDiv);
         paras.appendChild(block);
     });
 
@@ -520,6 +561,9 @@ function renderNewsAnalysis(a) {
     window._newsQuizAnswered = {};
 
     document.getElementById('news-funfact').textContent = a.funfact || '';
+    if (typeof initNewsFourSkillExtensions === 'function') {
+        initNewsFourSkillExtensions(a);
+    }
 }
 
 function newsVocabTh(i) {
@@ -529,7 +573,7 @@ function newsVocabTh(i) {
 function addNewsVocabToSrs(i, btn) {
     const v = (window._newsVocab || [])[i];
     if (!v || typeof srsAddWord !== 'function') return;
-    srsAddWord(v.th);
+    srsAddWord(v.th, { meaning: v.zh || '', pron: v.pron || '', category: '📰 新聞詞彙' });
     btn.textContent = '✓';
     btn.disabled = true;
 }

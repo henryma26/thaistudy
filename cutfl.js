@@ -241,7 +241,44 @@ function showCutflAnswerResult(prefix, item, selected, selectedButton, correct) 
     });
     const feedback = document.getElementById(`${prefix}-feedback`);
     feedback.className = `mt-5 p-4 rounded-2xl text-sm ${correct ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`;
-    feedback.innerHTML = `<strong>${correct ? '答對了' : '答案不正確'}</strong><div class="mt-1">${item.explanation}</div>`;
+    feedback.innerHTML = `<strong>${correct ? '✅ 答對了' : '❌ 答案不正確'}</strong><div class="mt-1">${item.explanation || ''}</div>`;
+
+    if (prefix === 'listening' && item.audio) {
+        const transcriptBox = document.createElement('div');
+        transcriptBox.className = 'mt-4 p-4 bg-white/90 border border-slate-200 rounded-xl text-slate-800';
+        const header = document.createElement('div');
+        header.className = 'flex flex-wrap items-center justify-between gap-2 mb-2';
+        header.innerHTML = `<span class="text-xs font-bold text-cyan-800 uppercase tracking-wider">📜 聽力原文（點擊任何泰文字即查意思／存 SRS）</span>`;
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-2';
+        const replayBtn = document.createElement('button');
+        replayBtn.type = 'button';
+        replayBtn.className = 'px-3 py-1 bg-cyan-700 text-white rounded-lg text-xs font-bold hover:bg-cyan-800 transition';
+        replayBtn.textContent = '🔊 重聽原文';
+        replayBtn.onclick = () => playAudio(item.audio);
+        const explainBtn = document.createElement('button');
+        explainBtn.type = 'button';
+        explainBtn.className = 'px-3 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-xs font-bold hover:bg-blue-100 transition';
+        explainBtn.textContent = '💬 送去句子拆解';
+        explainBtn.onclick = () => {
+            if (typeof sendTextToExplain === 'function') sendTextToExplain(item.audio);
+        };
+        actions.appendChild(replayBtn);
+        actions.appendChild(explainBtn);
+        header.appendChild(actions);
+        transcriptBox.appendChild(header);
+
+        const body = document.createElement('div');
+        body.className = 'thai-font text-base leading-loose text-slate-800';
+        if (typeof renderClickableThai === 'function') {
+            renderClickableThai(body, item.audio);
+        } else {
+            body.textContent = item.audio;
+        }
+        transcriptBox.appendChild(body);
+        feedback.appendChild(transcriptBox);
+    }
+
     document.getElementById(`${prefix}-next-btn`).classList.remove('hidden');
 }
 
@@ -257,11 +294,26 @@ function resetListeningExercise() {
     renderListeningQuestion();
 }
 
+function playReadingPassageAudio() {
+    const pool = getReadingPool();
+    const item = pool[readingIndex];
+    if (item && item.passage) playAudio(item.passage);
+}
+
+function explainCurrentReadingPassage() {
+    const pool = getReadingPool();
+    const item = pool[readingIndex];
+    if (item && item.passage && typeof sendTextToExplain === 'function') {
+        sendTextToExplain(item.passage);
+    }
+}
+
 function renderReadingQuestion() {
     const pool = getReadingPool();
     const questionEl = document.getElementById('reading-question');
+    const passageEl = document.getElementById('reading-passage');
     if (!pool.length) {
-        document.getElementById('reading-passage').innerText = '';
+        passageEl.innerText = '';
         questionEl.innerText = '呢個難度暫時冇題目，試吓用 AI 生成，或者揀「全部」。';
         document.getElementById('reading-options').innerHTML = '';
         document.getElementById('reading-progress').innerText = '0 / 0';
@@ -272,7 +324,11 @@ function renderReadingQuestion() {
     readingAnswered = false;
     document.getElementById('reading-type').innerText = `${item.type} · ${levelOf(item)}`;
     document.getElementById('reading-progress').innerText = `${readingIndex + 1} / ${pool.length}`;
-    document.getElementById('reading-passage').innerText = item.passage;
+    if (typeof renderClickableThai === 'function') {
+        renderClickableThai(passageEl, item.passage);
+    } else {
+        passageEl.innerText = item.passage;
+    }
     questionEl.innerText = item.question;
     document.getElementById('reading-feedback').classList.add('hidden');
     document.getElementById('reading-next-btn').classList.add('hidden');
@@ -315,8 +371,10 @@ function newWritingPrompt() {
 
 function updateWritingCount() {
     const text = document.getElementById('writing-answer')?.value || '';
-    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-    document.getElementById('writing-count').innerText = `${text.length} 字元 · 約 ${words} 詞`;
+    const words = typeof countThaiWords === 'function'
+        ? countThaiWords(text)
+        : (text.trim() ? text.trim().split(/\s+/).length : 0);
+    document.getElementById('writing-count').innerText = `${text.length} 字元 · 約 ${words} 泰文詞`;
 }
 
 function renderWritingTimer() {
@@ -354,7 +412,8 @@ async function evaluateWriting() {
         alert('請先寫至少 30 個字元的泰文答案。');
         return;
     }
-    if (!localStorage.getItem('deepseek_api_key')) {
+    const hasKey = typeof readDeepSeekKey === 'function' ? !!readDeepSeekKey() : !!localStorage.getItem('deepseek_api_key');
+    if (!hasKey) {
         alert('請先在右下角 Thai AI Assistant 輸入 DeepSeek API Key。');
         toggleChat();
         return;

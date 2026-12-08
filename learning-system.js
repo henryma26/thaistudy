@@ -278,8 +278,56 @@ function playReviewAudio() {
     if (item && item.audio && typeof playAudio === 'function') playAudio(item.audio);
 }
 
-// ---------- SRS vocabulary ----------
+// ---------- SRS vocabulary (with Custom Metadata & Active Recall Modes) ----------
 const SRS_INTERVALS = [0, 1, 3, 7, 14, 30]; // days per box
+const LS_CUSTOM_VOCAB = 'thai_custom_vocab';
+let srsMode = 'thai2zh'; // 'thai2zh' | 'zh2thai' | 'listen2type'
+
+function getCustomVocab() {
+    try { return JSON.parse(localStorage.getItem(LS_CUSTOM_VOCAB)) || {}; } catch (e) { return {}; }
+}
+
+function saveCustomVocab(mapObj) {
+    localStorage.setItem(LS_CUSTOM_VOCAB, JSON.stringify(mapObj));
+}
+
+function registerCustomVocab(thai, meta) {
+    const key = String(thai || '').trim();
+    if (!key || !meta) return;
+    const custom = getCustomVocab();
+    const prev = custom[key] || {};
+    custom[key] = {
+        thai: key,
+        traditional: meta.meaning || meta.traditional || prev.traditional || '',
+        pronunciation: meta.pron || meta.pronunciation || prev.pronunciation || '',
+        category: meta.category || prev.category || '自訂收藏'
+    };
+    saveCustomVocab(custom);
+}
+
+function lookupWordInfo(word) {
+    const key = String(word || '').trim();
+    if (!key) return null;
+    const srs = getSrs();
+    const srsEntry = srs[key];
+    const custom = getCustomVocab()[key];
+    const base = getVocabMap().get(key);
+    let curated = null;
+    if (typeof CURATED_VOCAB_PACKS !== 'undefined') {
+        for (const pack of Object.values(CURATED_VOCAB_PACKS)) {
+            const hit = (pack.words || []).find(w => w.thai === key);
+            if (hit) {
+                curated = { thai: hit.thai, traditional: hit.meaning, pronunciation: hit.pron, category: pack.name };
+                break;
+            }
+        }
+    }
+    const traditional = (srsEntry && srsEntry.meaning) || (custom && custom.traditional) || (curated && curated.traditional) || (base && base.traditional) || '';
+    const pronunciation = (srsEntry && srsEntry.pron) || (custom && custom.pronunciation) || (curated && curated.pronunciation) || (base && base.pronunciation) || '';
+    const category = (srsEntry && srsEntry.category) || (custom && custom.category) || (curated && curated.category) || (base && base.category) || '';
+    if (!traditional && !pronunciation && !base && !custom && !curated) return null;
+    return { thai: key, traditional, pronunciation, category };
+}
 
 function getSrs() {
     try { return JSON.parse(localStorage.getItem(LS_SRS)) || {}; } catch (e) { return {}; }
@@ -295,11 +343,30 @@ function srsDueDate(box) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function srsAddWord(thai) {
-    if (!thai) return;
+function srsAddWord(thai, meta) {
+    const key = String(thai || '').trim();
+    if (!key) return;
+    if (meta && (meta.meaning || meta.traditional || meta.pron || meta.pronunciation)) {
+        registerCustomVocab(key, meta);
+    }
     const srs = getSrs();
-    if (srs[thai]) return;
-    srs[thai] = { box: 0, due: todayKey() };
+    if (srs[key]) {
+        // Backfill missing metadata if word already exists
+        if (meta) {
+            if (!srs[key].meaning && (meta.meaning || meta.traditional)) srs[key].meaning = meta.meaning || meta.traditional;
+            if (!srs[key].pron && (meta.pron || meta.pronunciation)) srs[key].pron = meta.pron || meta.pronunciation;
+            if (!srs[key].category && meta.category) srs[key].category = meta.category;
+            saveSrs(srs);
+        }
+        return;
+    }
+    srs[key] = {
+        box: 0,
+        due: todayKey(),
+        meaning: (meta && (meta.meaning || meta.traditional)) || '',
+        pron: (meta && (meta.pron || meta.pronunciation)) || '',
+        category: (meta && meta.category) || ''
+    };
     saveSrs(srs);
     updateLearningWidgets();
 }
@@ -308,15 +375,98 @@ function addNewSrsWords(n) {
     if (typeof vocabularyDataList === 'undefined') return;
     const srs = getSrs();
     let added = 0;
-    for (const w of vocabularyDataList) {
-        if (added >= n) break;
-        if (!w.thai || srs[w.thai]) continue;
-        srs[w.thai] = { box: 0, due: todayKey() };
+    // Prefer words with pronunciation or shuffle slightly from diverse slices instead of only calendar months
+    const candidates = vocabularyDataList.filter(w => w.thai && !srs[w.thai]);
+    for (let i = 0; i < candidates.length && added < n; i++) {
+        const idx = Math.floor(Math.random() * candidates.length);
+        const w = candidates.splice(idx, 1)[0];
+        srs[w.thai] = {
+            box: 0,
+            due: todayKey(),
+            meaning: w.traditional || '',
+            pron: w.pronunciation || '',
+            category: w.category || '生字庫'
+        };
         added++;
     }
     saveSrs(srs);
+    srsQueue = [];
     renderSrsSession();
     updateLearningWidgets();
+}
+
+function addCuratedPackToSrs(packKey, btn) {
+    if (typeof CURATED_VOCAB_PACKS === 'undefined' || !CURATED_VOCAB_PACKS[packKey]) return;
+    const pack = CURATED_VOCAB_PACKS[packKey];
+    let added = 0;
+    pack.words.forEach(w => {
+        const before = !!getSrs()[w.thai];
+        srsAddWord(w.thai, { meaning: w.meaning, pron: w.pron, category: pack.name });
+        if (!before) added++;
+    });
+    srsQueue = [];
+    renderSrsSession();
+    updateLearningWidgets();
+    if (btn) {
+        const old = btn.textContent;
+        btn.textContent = added > 0 ? `✓ 已加入 ${added} 詞` : '✓ 全部已在 SRS';
+        setTimeout(() => { btn.textContent = old; }, 2200);
+    }
+}
+
+function searchVocabForSrs() {
+    const input = document.getElementById('srs-vocab-search');
+    const resultsEl = document.getElementById('srs-vocab-results');
+    if (!input || !resultsEl) return;
+    const q = input.value.trim().toLowerCase();
+    if (!q) {
+        resultsEl.innerHTML = '';
+        resultsEl.classList.add('hidden');
+        return;
+    }
+    const srs = getSrs();
+    const matches = [];
+    if (typeof vocabularyDataList !== 'undefined') {
+        for (const w of vocabularyDataList) {
+            if (matches.length >= 12) break;
+            if ((w.thai && w.thai.toLowerCase().includes(q)) ||
+                (w.traditional && w.traditional.toLowerCase().includes(q)) ||
+                (w.pronunciation && w.pronunciation.toLowerCase().includes(q))) {
+                matches.push(w);
+            }
+        }
+    }
+    resultsEl.classList.remove('hidden');
+    if (!matches.length) {
+        resultsEl.innerHTML = `<div class="text-xs text-slate-400 p-3">搵唔到「${q.replace(/</g, '&lt;')}」，可以去「句子拆解」問 AI 再收藏。</div>`;
+        return;
+    }
+    resultsEl.innerHTML = '';
+    matches.forEach(w => {
+        const exists = !!srs[w.thai];
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 p-2.5 bg-slate-50 border rounded-xl text-sm';
+        row.innerHTML = `
+            <div class="min-w-0 flex-1">
+                <span class="thai-font font-bold text-slate-800">${String(w.thai).replace(/</g, '&lt;')}</span>
+                ${w.pronunciation ? `<span class="text-xs text-slate-400 ml-1">${String(w.pronunciation).replace(/</g, '&lt;')}</span>` : ''}
+                <div class="text-xs text-slate-600 truncate">${String(w.traditional || '').replace(/</g, '&lt;')}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+                <button type="button" class="px-2 py-1 rounded-lg bg-white border text-xs">🔊</button>
+                <button type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold ${exists ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-500 text-white hover:bg-amber-600'}">${exists ? '已在SRS' : '＋加入'}</button>
+            </div>`;
+        const btns = row.querySelectorAll('button');
+        btns[0].onclick = () => playAudio(w.thai);
+        btns[1].onclick = () => {
+            srsAddWord(w.thai, { meaning: w.traditional, pron: w.pronunciation, category: w.category || '生字庫' });
+            btns[1].textContent = '✓ 已加入';
+            btns[1].className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-700';
+            srsQueue = [];
+            renderSrsSession();
+        };
+        resultsEl.appendChild(row);
+    });
 }
 
 function getSrsStats() {
@@ -345,6 +495,17 @@ let srsQueue = [];
 let srsIndex = 0;
 let srsFlipped = false;
 
+function setSrsMode(mode) {
+    srsMode = mode;
+    document.querySelectorAll('.srs-mode-btn').forEach(btn => {
+        const active = btn.dataset.srsmode === mode;
+        btn.className = active
+            ? 'srs-mode-btn px-3 py-1.5 rounded-full text-xs font-bold bg-amber-500 text-white'
+            : 'srs-mode-btn px-3 py-1.5 rounded-full text-xs font-bold bg-white border text-slate-600 hover:bg-amber-50';
+    });
+    renderSrsCard();
+}
+
 function renderSrsSession() {
     const stats = getSrsStats();
     const dueEl = document.getElementById('srs-due-count');
@@ -366,29 +527,81 @@ function renderSrsCard() {
     const back = document.getElementById('srs-card-back');
     const gradeBtns = document.getElementById('srs-grade-btns');
     const empty = document.getElementById('srs-empty-state');
+    const sessionArea = document.getElementById('srs-session-area');
+    const typeWrap = document.getElementById('srs-type-wrap');
+    const typeInput = document.getElementById('srs-type-input');
+    const typeResult = document.getElementById('srs-type-result');
+    const flipHint = document.getElementById('srs-flip-hint');
     if (!card) return;
     if (srsIndex >= srsQueue.length) {
-        card.classList.add('hidden');
-        back.classList.add('hidden');
-        gradeBtns.classList.add('hidden');
+        if (sessionArea) sessionArea.classList.add('hidden');
         empty.classList.remove('hidden');
         document.getElementById('srs-progress-text').textContent = `完成 ${srsIndex} / ${srsQueue.length}`;
         document.getElementById('srs-progress-bar').style.width = srsQueue.length ? '100%' : '0%';
         return;
     }
+    if (sessionArea) sessionArea.classList.remove('hidden');
     empty.classList.add('hidden');
     card.classList.remove('hidden');
     back.classList.add('hidden');
     gradeBtns.classList.add('hidden');
+    if (typeResult) { typeResult.classList.add('hidden'); typeResult.innerHTML = ''; }
+    if (typeInput) typeInput.value = '';
     srsFlipped = false;
+
     const word = srsQueue[srsIndex];
-    card.textContent = word;
-    const info = getVocabMap().get(word);
-    document.getElementById('srs-card-meaning').textContent = info ? (info.traditional || '') : '（字庫中搵唔到釋義）';
-    document.getElementById('srs-card-pron').textContent = info && info.pronunciation ? info.pronunciation : '';
-    document.getElementById('srs-card-cat').textContent = info && info.category ? info.category : '';
+    const info = lookupWordInfo(word);
+    const meaning = info && info.traditional ? info.traditional : '（未有釋義：可點翻面或問 AI）';
+    const pron = info && info.pronunciation ? info.pronunciation : '';
+    const cat = info && info.category ? info.category : '生字庫';
+
+    document.getElementById('srs-card-cat').textContent = cat;
     document.getElementById('srs-progress-text').textContent = `第 ${srsIndex + 1} / ${srsQueue.length} 個`;
     document.getElementById('srs-progress-bar').style.width = srsQueue.length ? `${(srsIndex / srsQueue.length) * 100}%` : '0%';
+
+    if (srsMode === 'zh2thai') {
+        card.className = 'text-3xl sm:text-4xl font-extrabold text-slate-800 cursor-pointer select-none py-4';
+        card.textContent = meaning;
+        document.getElementById('srs-card-meaning').innerHTML = `<span class="thai-font text-4xl font-black text-amber-700">${word.replace(/</g, '&lt;')}</span>`;
+        document.getElementById('srs-card-pron').textContent = pron;
+        if (typeWrap) typeWrap.classList.remove('hidden');
+        if (flipHint) flipHint.textContent = '先試講或打泰文，再撳「核對 / 翻面」';
+    } else if (srsMode === 'listen2type') {
+        card.className = 'text-xl font-bold text-cyan-800 cursor-pointer select-none py-4';
+        card.innerHTML = `<button type="button" onclick="playSrsWord(event)" class="px-6 py-3 bg-cyan-700 text-white rounded-full text-lg font-bold shadow hover:bg-cyan-800 transition">🔊 聽讀音並拼寫泰文</button>`;
+        document.getElementById('srs-card-meaning').innerHTML = `<span class="thai-font text-4xl font-black text-slate-900">${word.replace(/</g, '&lt;')}</span><div class="text-lg font-bold text-slate-600 mt-1">${meaning.replace(/</g, '&lt;')}</div>`;
+        document.getElementById('srs-card-pron').textContent = pron;
+        if (typeWrap) typeWrap.classList.remove('hidden');
+        if (flipHint) flipHint.textContent = '聽清楚聲調同拼字，打完撳「核對」';
+        setTimeout(() => { if (typeof playAudio === 'function') playAudio(word); }, 150);
+    } else {
+        card.className = 'thai-font text-5xl sm:text-6xl font-extrabold text-slate-800 cursor-pointer select-none';
+        card.textContent = word;
+        document.getElementById('srs-card-meaning').textContent = meaning;
+        document.getElementById('srs-card-pron').textContent = pron;
+        if (typeWrap) typeWrap.classList.add('hidden');
+        if (flipHint) flipHint.textContent = '點擊泰文翻面查看意思與讀音';
+    }
+}
+
+function checkSrsTypedAnswer() {
+    if (srsIndex >= srsQueue.length) return;
+    const target = srsQueue[srsIndex].trim();
+    const typed = (document.getElementById('srs-type-input')?.value || '').trim();
+    const resultEl = document.getElementById('srs-type-result');
+    if (resultEl && typed) {
+        const clean = s => s.replace(/\s+/g, '');
+        const exact = clean(typed) === clean(target);
+        resultEl.classList.remove('hidden');
+        if (exact) {
+            resultEl.className = 'mt-3 p-3 rounded-xl text-sm bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold';
+            resultEl.textContent = '✅ 完全正確！拼字同聲調符號一字不差！';
+        } else {
+            resultEl.className = 'mt-3 p-3 rounded-xl text-sm bg-amber-50 border border-amber-200 text-amber-900';
+            resultEl.innerHTML = `<div>你打咗：<span class="thai-font font-bold">${typed.replace(/</g, '&lt;')}</span></div><div class="mt-1">標準拼法：<span class="thai-font font-bold text-emerald-700">${target.replace(/</g, '&lt;')}</span></div>`;
+        }
+    }
+    flipSrsCard();
 }
 
 function flipSrsCard() {
@@ -396,6 +609,9 @@ function flipSrsCard() {
     srsFlipped = true;
     document.getElementById('srs-card-back').classList.remove('hidden');
     document.getElementById('srs-grade-btns').classList.remove('hidden');
+    if (srsMode !== 'listen2type' && typeof playAudio === 'function') {
+        playAudio(srsQueue[srsIndex]);
+    }
 }
 
 function gradeSrsCard(known) {
@@ -418,7 +634,7 @@ function gradeSrsCard(known) {
 }
 
 function playSrsWord(event) {
-    event.stopPropagation();
+    if (event) event.stopPropagation();
     const word = srsQueue[srsIndex];
     if (word && typeof playAudio === 'function') playAudio(word);
 }
@@ -506,7 +722,7 @@ async function generateAiQuestions(skill) {
     const statusEl = document.getElementById(`ai-${skill}-status`);
     const levelEl = document.getElementById(`ai-${skill}-level`);
     const typeEl = document.getElementById(`ai-${skill}-type`);
-    if (!localStorage.getItem('deepseek_api_key')) {
+    if (!readDeepSeekKey()) {
         if (statusEl) statusEl.textContent = aiNoKeyMessage();
         return;
     }
@@ -570,9 +786,9 @@ function updateLearningWidgets() {
     document.getElementById('phase-week').textContent = `第 ${phase.week} 週 · 距離目標約 ${phase.weeksToTarget} 週`;
     for (let i = 1; i <= 3; i++) {
         const pip = document.getElementById(`phase-pip-${i}`);
-        if (pip) pip.className = i <= phase.index + 1
-            ? 'w-3 h-3 rounded-full bg-white'
-            : 'w-3 h-3 rounded-full bg-white/30';
+        if (pip) {
+            pip.style.width = i <= phase.index + 1 ? '100%' : '0%';
+        }
     }
     const today = getTodayActivity();
     const list = document.getElementById('mission-list');
@@ -598,7 +814,7 @@ function updateLearningWidgets() {
         }
     }
     const streakEl = document.getElementById('stat-streak');
-    if (streakEl) streakEl.textContent = getStreak();
+    if (streakEl) streakEl.textContent = `${getStreak()} 日`;
     const dueEl = document.getElementById('stat-srs-due');
     if (dueEl) dueEl.textContent = getSrsStats().due;
     const errEl = document.getElementById('stat-errors');
@@ -614,6 +830,8 @@ function updateLearningWidgets() {
         ru.textContent = log.filter(e => !e.resolved).length;
         document.getElementById('review-total').textContent = log.length;
     }
+    if (typeof renderDashboardAnalytics === 'function') renderDashboardAnalytics();
+    if (typeof updateDailyRoutineUI === 'function') updateDailyRoutineUI();
 }
 
 document.addEventListener('DOMContentLoaded', updateLearningWidgets);
