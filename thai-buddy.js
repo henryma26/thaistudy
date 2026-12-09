@@ -203,6 +203,24 @@ function saveWordToSharedSrs(thai, meaning, pron, btn) {
     }
 }
 
+function saveWordToSharedVocabBank(thai, meaning, pron, remark, btn) {
+    if (typeof addWordToVocabBank !== 'function') return;
+    const res = addWordToVocabBank({
+        thai,
+        traditional: meaning || '',
+        pronunciation: pron || '',
+        remark: remark || '',
+        category: '🇹🇭 泰語拍檔潮語'
+    });
+    if (btn && (res.status === 'added' || res.status === 'exists')) {
+        btn.textContent = res.status === 'added' ? '✓ 已入庫' : '✓ 庫已有';
+        btn.disabled = true;
+        btn.className = res.status === 'added'
+            ? 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200'
+            : 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-500';
+    }
+}
+
 function recordSharedDailyWriting() {
     try {
         const store = JSON.parse(localStorage.getItem(LS_DAILY_KEY) || '{}');
@@ -573,8 +591,14 @@ function renderChatMessages() {
             zhBtn.type = 'button';
             zhBtn.className = 'px-2 py-0.5 bg-slate-100 text-slate-500 rounded-lg text-[11px] hover:bg-slate-200';
             zhBtn.textContent = '中譯';
+            const addBankQuickBtn = document.createElement('button');
+            addBankQuickBtn.type = 'button';
+            addBankQuickBtn.className = 'px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-lg text-[11px] font-bold hover:bg-indigo-100';
+            addBankQuickBtn.textContent = '📚 記新字';
+            addBankQuickBtn.onclick = () => { if (typeof openVocabBankModal === 'function') openVocabBankModal('add', { category: '🇹🇭 泰語拍檔潮語' }); };
             btns.appendChild(audioBtn);
             btns.appendChild(zhBtn);
+            btns.appendChild(addBankQuickBtn);
             topBar.appendChild(btns);
             bubble.appendChild(topBar);
 
@@ -597,6 +621,8 @@ function renderChatMessages() {
                 slangBox.className = 'bg-sky-50/80 border border-sky-100 rounded-2xl p-3 space-y-2';
                 slangBox.innerHTML = `<div class="text-[10px] font-black uppercase tracking-wider text-sky-700">🔥 今句潮語／地道表達拆解</div>`;
                 m.slangs.forEach(sl => {
+                    const inSrs = typeof isWordInSrsStore === 'function' ? isWordInSrsStore(sl.th) : false;
+                    const inBank = typeof hasVocabInBank === 'function' ? Boolean(hasVocabInBank(sl.th)) : false;
                     const row = document.createElement('div');
                     row.className = 'flex items-start justify-between gap-2 bg-white rounded-xl px-3 py-2 border border-sky-100 text-xs';
                     const infoDiv = document.createElement('div');
@@ -605,7 +631,7 @@ function renderChatMessages() {
                         <div><span class="thai-font font-black text-slate-900 text-sm">${esc(sl.th)}</span> <span class="text-slate-400 font-mono text-[11px]">${esc(sl.pron || '')}</span></div>
                         <div class="text-slate-700 font-medium mt-0.5">${esc(sl.zh || '')}${sl.vibe ? ` <span class="text-sky-700">· ${esc(sl.vibe)}</span>` : ''}</div>`;
                     const actDiv = document.createElement('div');
-                    actDiv.className = 'flex items-center gap-1 shrink-0';
+                    actDiv.className = 'flex flex-wrap items-center justify-end gap-1 shrink-0';
                     const pBtn = document.createElement('button');
                     pBtn.type = 'button';
                     pBtn.className = 'px-2 py-0.5 bg-slate-100 rounded-lg hover:bg-slate-200';
@@ -613,11 +639,23 @@ function renderChatMessages() {
                     pBtn.onclick = () => playThaiAudio(sl.th);
                     const sBtn = document.createElement('button');
                     sBtn.type = 'button';
-                    sBtn.className = 'px-2 py-0.5 bg-amber-500 text-white rounded-lg text-[11px] font-bold hover:bg-amber-600';
-                    sBtn.textContent = '＋SRS';
+                    sBtn.disabled = inSrs;
+                    sBtn.className = inSrs
+                        ? 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-700'
+                        : 'px-2 py-0.5 bg-amber-500 text-white rounded-lg text-[11px] font-bold hover:bg-amber-600';
+                    sBtn.textContent = inSrs ? '✓ 已入 SRS' : '＋SRS';
                     sBtn.onclick = () => saveWordToSharedSrs(sl.th, sl.zh, sl.pron, sBtn);
+                    const bBtn = document.createElement('button');
+                    bBtn.type = 'button';
+                    bBtn.disabled = inBank;
+                    bBtn.className = inBank
+                        ? 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-500'
+                        : 'px-2 py-0.5 bg-indigo-600 text-white rounded-lg text-[11px] font-bold hover:bg-indigo-700';
+                    bBtn.textContent = inBank ? '✓ 庫已有' : '＋生字庫';
+                    bBtn.onclick = () => saveWordToSharedVocabBank(sl.th, sl.zh, sl.pron, sl.vibe || '', bBtn);
                     actDiv.appendChild(pBtn);
                     actDiv.appendChild(sBtn);
+                    actDiv.appendChild(bBtn);
                     row.appendChild(infoDiv);
                     row.appendChild(actDiv);
                     slangBox.appendChild(row);
@@ -824,7 +862,7 @@ function renderHotSlangList() {
             <div class="text-xs font-bold text-slate-700">${esc(s.zh)}</div>
             <div class="text-[11px] text-slate-500 thai-font leading-relaxed">${esc(s.ex)}</div>`;
         const actions = document.createElement('div');
-        actions.className = 'flex items-center gap-1.5 pt-1';
+        actions.className = 'flex flex-wrap items-center gap-1.5 pt-1';
 
         const audioBtn = document.createElement('button');
         audioBtn.type = 'button';
@@ -845,15 +883,30 @@ function renderHotSlangList() {
             }
         };
 
+        const inSrs = typeof isWordInSrsStore === 'function' ? isWordInSrsStore(s.th) : false;
         const srsBtn = document.createElement('button');
         srsBtn.type = 'button';
-        srsBtn.className = 'px-2 py-1 bg-amber-500 text-white rounded-lg text-[11px] font-bold hover:bg-amber-600';
-        srsBtn.textContent = '＋SRS';
+        srsBtn.disabled = inSrs;
+        srsBtn.className = inSrs
+            ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-700'
+            : 'px-2 py-1 bg-amber-500 text-white rounded-lg text-[11px] font-bold hover:bg-amber-600';
+        srsBtn.textContent = inSrs ? '✓ SRS' : '＋SRS';
         srsBtn.onclick = () => saveWordToSharedSrs(s.th, s.zh, s.pron, srsBtn);
+
+        const inBank = typeof hasVocabInBank === 'function' ? Boolean(hasVocabInBank(s.th)) : false;
+        const bankBtn = document.createElement('button');
+        bankBtn.type = 'button';
+        bankBtn.disabled = inBank;
+        bankBtn.className = inBank
+            ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-500'
+            : 'px-2 py-1 bg-indigo-600 text-white rounded-lg text-[11px] font-bold hover:bg-indigo-700';
+        bankBtn.textContent = inBank ? '✓ 庫已有' : '＋生字庫';
+        bankBtn.onclick = () => saveWordToSharedVocabBank(s.th, s.zh, s.pron, s.ex || '', bankBtn);
 
         actions.appendChild(audioBtn);
         actions.appendChild(useBtn);
         actions.appendChild(srsBtn);
+        actions.appendChild(bankBtn);
         card.appendChild(actions);
         list.appendChild(card);
     });

@@ -1028,6 +1028,8 @@ function renderNewsAnalysis(a) {
     const vocab = document.getElementById('news-vocab');
     vocab.innerHTML = '';
     (a.vocab || []).forEach((v, i) => {
+        const inSrs = typeof isWordInSrsStore === 'function' ? isWordInSrsStore(v.th) : false;
+        const inBank = typeof hasVocabInBank === 'function' ? Boolean(hasVocabInBank(v.th)) : false;
         const row = document.createElement('div');
         row.className = 'flex items-center gap-2 border rounded-xl px-3 py-2.5 bg-slate-50';
         row.innerHTML = `
@@ -1036,8 +1038,11 @@ function renderNewsAnalysis(a) {
                 <span class="text-xs text-slate-400 ml-2">${escapeNewsHtml(v.pron || '')}</span>
                 <div class="text-xs text-slate-500">${escapeNewsHtml(v.zh || '')}</div>
             </div>
-            <button class="text-lg px-1" title="聽發音" onclick="playAudio(newsVocabTh(${i}))">🔊</button>
-            <button class="text-lg px-1" title="加入生字重溫" onclick="addNewsVocabToSrs(${i}, this)">＋</button>`;
+            <div class="flex items-center gap-1 shrink-0">
+                <button type="button" class="px-2 py-1 rounded-lg bg-white border text-xs hover:bg-slate-100" title="聽發音" onclick="playAudio(newsVocabTh(${i}))">🔊</button>
+                <button type="button" ${inSrs ? 'disabled' : ''} class="${inSrs ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200' : 'px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-500 text-white hover:bg-amber-600 transition'}" title="加入 SRS 生字重溫" onclick="addNewsVocabToSrs(${i}, this)">${inSrs ? '✓ SRS' : '＋SRS'}</button>
+                <button type="button" ${inBank ? 'disabled' : ''} class="${inBank ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-500' : 'px-2 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition'}" title="${inBank ? '生字庫已有此詞' : '查重並加入主生字庫'}" onclick="addNewsVocabToBank(${i}, this)">${inBank ? '✓ 庫已有' : '＋生字庫'}</button>
+            </div>`;
         vocab.appendChild(row);
     });
     window._newsVocab = a.vocab || [];
@@ -1075,8 +1080,27 @@ function addNewsVocabToSrs(i, btn) {
     const v = (window._newsVocab || [])[i];
     if (!v || typeof srsAddWord !== 'function') return;
     srsAddWord(v.th, { meaning: v.zh || '', pron: v.pron || '', category: '📰 新聞詞彙' });
-    btn.textContent = '✓';
+    btn.textContent = '✓ SRS';
     btn.disabled = true;
+    btn.className = 'px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200';
+}
+
+function addNewsVocabToBank(i, btn) {
+    const v = (window._newsVocab || [])[i];
+    if (!v || typeof addWordToVocabBank !== 'function') return;
+    const res = addWordToVocabBank({
+        thai: v.th,
+        traditional: v.zh || '',
+        pronunciation: v.pron || '',
+        category: '📰 新聞新字'
+    });
+    if (res.status === 'added' || res.status === 'exists') {
+        btn.textContent = res.status === 'added' ? '✓ 已入庫' : '✓ 庫已有';
+        btn.disabled = true;
+        btn.className = res.status === 'added'
+            ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200'
+            : 'px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-500';
+    }
 }
 
 function answerNewsQuiz(qi, oi, btn) {

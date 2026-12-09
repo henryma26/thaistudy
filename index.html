@@ -116,7 +116,8 @@
             <button data-section="news" onclick="showSection('news')" class="cutfl-nav whitespace-nowrap px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-bold">📰 新聞教室</button>
             <button data-section="explain" onclick="showSection('explain')" class="cutfl-nav whitespace-nowrap px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-bold">💬 句子拆解</button>
             <a href="thai-buddy.html" class="whitespace-nowrap px-4 py-2 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl text-sm font-black transition shadow-xs">🇹🇭 泰語拍檔</a>
-            <button type="button" onclick="openTtsSettingsModal()" class="tts-settings-trigger-label whitespace-nowrap px-3.5 py-2 bg-cyan-50 text-cyan-800 border border-cyan-200 hover:bg-cyan-100 rounded-xl text-xs font-bold transition ml-auto">🔊 語音設定</button>
+            <button type="button" onclick="openVocabBankModal()" class="whitespace-nowrap px-3.5 py-2 bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 rounded-xl text-xs font-bold transition ml-auto inline-flex items-center gap-1.5">📚 生字庫 <span class="vocab-bank-nav-badge hidden px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-black"></span></button>
+            <button type="button" onclick="openTtsSettingsModal()" class="tts-settings-trigger-label whitespace-nowrap px-3.5 py-2 bg-cyan-50 text-cyan-800 border border-cyan-200 hover:bg-cyan-100 rounded-xl text-xs font-bold transition">🔊 語音設定</button>
         </div>
     </nav>
 
@@ -255,7 +256,10 @@
                     <h2 class="text-3xl font-black text-slate-900 mt-1">生字主動間隔重溫</h2>
                     <p class="text-sm text-slate-500 mt-2">支援「泰→中」、「中→泰主動回憶」同「聽音拼寫」，再加埋 CU-TFL 同泰國副業精選詞包。</p>
                 </div>
-                <button onclick="addNewSrsWords(10)" class="px-5 py-3 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 transition">＋ 隨機加 10 個字</button>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="openVocabBankModal()" class="px-4 py-3 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition text-sm">📚 生字庫管理 / GitHub 同步</button>
+                    <button onclick="addNewSrsWords(10)" class="px-5 py-3 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 transition text-sm">＋ 隨機加 10 個字</button>
+                </div>
             </div>
 
             <!-- Active Mode Selector -->
@@ -344,7 +348,7 @@
                     </div>
                 </div>
                 <div class="bg-white rounded-3xl border p-6">
-                    <h3 class="font-black text-slate-800 mb-1">🔍 搜尋 5,321 字庫加入 SRS</h3>
+                    <h3 class="font-black text-slate-800 mb-1">🔍 搜尋 <span class="vocab-bank-total-count">5,321</span> 字庫加入 SRS</h3>
                     <p class="text-xs text-slate-400 mb-4">輸入中文、泰文、拼音或筆記關鍵詞，即搜即聽即收藏</p>
                     <input id="srs-vocab-search" type="text" oninput="searchVocabForSrs()" placeholder="例：會議、價錢、บริษัท、ราคา…" class="w-full p-3 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-400">
                     <div id="srs-vocab-results" class="hidden mt-3 space-y-2 max-h-60 overflow-y-auto"></div>
@@ -1470,7 +1474,7 @@
                         <div class="space-y-4 w-full">
                             <div class="w-16 h-14 bg-amber-100 rounded-2xl flex items-center justify-center text-3xl mx-auto group-hover:scale-110 transition-transform">🃏</div>
                             <h4 class="font-bold text-slate-800 text-lg">Vocabulary Match</h4>
-                            <p class="text-xs text-slate-500 leading-relaxed">從 5,321 個生字中隨機抽題；答完每一題，每個選項下方都會標示對應泰文／中文譯字與發音。</p>
+                            <p class="text-xs text-slate-500 leading-relaxed">從 <span class="vocab-bank-total-count">5,321</span> 個生字中隨機抽題；答完每一題，每個選項下方都會標示對應泰文／中文譯字與發音。</p>
                             
                             <!-- Category & Direction Dropdowns -->
                             <div class="mt-3 text-left space-y-2.5" onclick="event.stopPropagation()">
@@ -1690,6 +1694,7 @@
         <div id="pop-word-ai-extra" class="hidden mt-2 p-2.5 bg-slate-50 border rounded-xl"></div>
         <div class="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-slate-100">
             <button id="pop-word-srs-btn" type="button" onclick="addPopoverWordToSrs()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-white hover:bg-amber-600 transition">＋ 加入 SRS</button>
+            <button id="pop-word-bank-btn" type="button" onclick="addPopoverWordToVocabBank()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition">＋ 加入生字庫</button>
             <button id="pop-word-ai-btn" type="button" onclick="askAiForPopoverWord()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition">🤖 AI 即時查意思</button>
             <button type="button" onclick="sendPopoverWordToExplain()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">💬 拆句</button>
         </div>
@@ -1697,6 +1702,7 @@
 
     <script src="data.js"></script>
     <script src="vocabulary.js"></script>
+    <script src="vocab-bank.js"></script>
     <script src="cutfl-data.js"></script>
     <script src="thai-enhancements-data.js"></script>
     <script src="thai-tts.js"></script>

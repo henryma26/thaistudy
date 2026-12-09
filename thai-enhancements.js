@@ -75,12 +75,15 @@ function openWordPopover(word, anchorEl, contextSentence, overrideMeaning) {
 
     const info = typeof lookupWordInfo === 'function' ? lookupWordInfo(word) : null;
     const inSrs = typeof getSrs === 'function' ? !!getSrs()[word] : false;
+    const inBank = typeof hasVocabInBank === 'function' ? Boolean(hasVocabInBank(word)) : false;
+    window._lastPopoverAiNote = '';
 
     document.getElementById('pop-word-th').textContent = word;
     document.getElementById('pop-word-pron').textContent = (info && info.pronunciation) ? info.pronunciation : '';
     const meaningEl = document.getElementById('pop-word-meaning');
     const aiBtn = document.getElementById('pop-word-ai-btn');
     const srsBtn = document.getElementById('pop-word-srs-btn');
+    const bankBtn = document.getElementById('pop-word-bank-btn');
 
     const bestMeaning = overrideMeaning || (info && info.traditional) || '';
     if (bestMeaning) {
@@ -103,6 +106,14 @@ function openWordPopover(word, anchorEl, contextSentence, overrideMeaning) {
             : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-white hover:bg-amber-600 transition';
     }
 
+    if (bankBtn) {
+        bankBtn.textContent = inBank ? '✓ 生字庫已有' : '＋ 加入生字庫';
+        bankBtn.disabled = inBank;
+        bankBtn.className = inBank
+            ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 text-slate-500'
+            : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition';
+    }
+
     const aiExtra = document.getElementById('pop-word-ai-extra');
     if (aiExtra) {
         if (info && info.remark) {
@@ -117,11 +128,11 @@ function openWordPopover(word, anchorEl, contextSentence, overrideMeaning) {
     pop.classList.remove('hidden');
     // Position near anchorEl within viewport
     const rect = anchorEl.getBoundingClientRect();
-    const popW = Math.min(320, window.innerWidth - 24);
+    const popW = Math.min(340, window.innerWidth - 24);
     pop.style.width = `${popW}px`;
     const left = Math.max(12, Math.min(rect.left, window.innerWidth - popW - 12));
     const spaceBelow = window.innerHeight - rect.bottom;
-    const top = spaceBelow > 210 ? rect.bottom + 8 : Math.max(12, rect.top - 190);
+    const top = spaceBelow > 220 ? rect.bottom + 8 : Math.max(12, rect.top - 200);
     pop.style.left = `${left}px`;
     pop.style.top = `${top}px`;
 
@@ -154,6 +165,30 @@ function addPopoverWordToSrs() {
     }
 }
 
+function addPopoverWordToVocabBank() {
+    if (!currentPopoverWord || typeof addWordToVocabBank !== 'function') return;
+    const info = typeof lookupWordInfo === 'function' ? lookupWordInfo(currentPopoverWord) : null;
+    const meaningText = window._lastPopoverAiMeaning || (info && info.traditional) || '';
+    const pronText = window._lastPopoverAiPron || (info && info.pronunciation) || '';
+    const remarkText = window._lastPopoverAiNote || (info && info.remark) || '';
+    const inNews = !document.getElementById('news')?.classList.contains('hidden');
+    const res = addWordToVocabBank({
+        thai: currentPopoverWord,
+        traditional: meaningText,
+        pronunciation: pronText,
+        remark: remarkText,
+        category: inNews ? '📰 新聞新字' : '✨ 自訂新字'
+    });
+    const bankBtn = document.getElementById('pop-word-bank-btn');
+    if (bankBtn && (res.status === 'added' || res.status === 'exists')) {
+        bankBtn.textContent = res.status === 'added' ? '✓ 已入生字庫' : '✓ 生字庫已有';
+        bankBtn.disabled = true;
+        bankBtn.className = res.status === 'added'
+            ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-700'
+            : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 text-slate-500';
+    }
+}
+
 async function askAiForPopoverWord() {
     const word = currentPopoverWord;
     const extraEl = document.getElementById('pop-word-ai-extra');
@@ -178,6 +213,7 @@ async function askAiForPopoverWord() {
         const obj = JSON.parse(txt.slice(s, e + 1));
         window._lastPopoverAiMeaning = obj.meaning || '';
         window._lastPopoverAiPron = obj.pron || '';
+        window._lastPopoverAiNote = obj.note || '';
         if (typeof registerCustomVocab === 'function') {
             registerCustomVocab(word, { meaning: obj.meaning, pron: obj.pron, category: '📖 閱讀點查' });
         }

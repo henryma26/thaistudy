@@ -64,6 +64,9 @@ function appendExplainBubble(role, text, id) {
     } else {
         row.className = 'max-w-2xl bg-white border rounded-2xl rounded-tl-none px-4 py-3 text-sm text-slate-700 markdown-content';
         row.innerHTML = typeof parseMarkdown === 'function' ? parseMarkdown(text) : escapeExplainHtml(text);
+        if (!id && text !== '對話清咗。貼下一句泰文。' && typeof attachAiChatVocabBar === 'function') {
+            attachAiChatVocabBar(row, text, '💬 AI 對話新字');
+        }
     }
     box.appendChild(row);
     box.scrollTop = box.scrollHeight;

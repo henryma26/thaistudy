@@ -515,6 +515,9 @@ function appendMessage(role, text, id = null) {
     } else {
         msgDiv.className = 'bg-blue-100 p-3 rounded-lg rounded-tl-none mr-8 text-sm text-blue-800 shadow-sm markdown-content';
         msgDiv.innerHTML = parseMarkdown(text);
+        if (!id && typeof attachAiChatVocabBar === 'function') {
+            attachAiChatVocabBar(msgDiv, text, '💬 AI 對話新字');
+        }
     }
     
     container.appendChild(msgDiv);

@@ -504,6 +504,9 @@ function getSrsStats() {
 }
 
 let vocabMap = null;
+function resetVocabMapCache() {
+    vocabMap = null;
+}
 function getVocabMap() {
     if (vocabMap) return vocabMap;
     vocabMap = new Map();
