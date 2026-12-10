@@ -5329,5 +5329,11 @@ const vocabularyDataList = [
     {"thai":"ปัง","traditional":"好掂、好出色","pronunciation":"pang","category":"🇹🇭 泰語拍檔潮語","remark":"讚人打扮或作品好出眾，好常用"},
     {"thai":"อินฟลูฯ","traditional":"influencer、網紅","pronunciation":"in-flu","category":"🇹🇭 泰語拍檔潮語","remark":"泰國人日常縮寫，講KOL/網紅好自然"},
     {"thai":"กำลังอิน","traditional":"沉迷","pronunciation":"","category":"✨ 自訂新字"},
-    {"thai":"ทำถึง","traditional":"全力以赴","pronunciation":"","category":"🇹🇭 泰語拍檔潮語"}
+    {"thai":"ทำถึง","traditional":"全力以赴","pronunciation":"","category":"🇹🇭 泰語拍檔潮語"},
+    {"thai":"รูบี้","traditional":"紅寶石","pronunciation":"","category":"🇹🇭 泰語拍檔潮語"},
+    {"thai":"คิดจะทำ","traditional":"諗住做","pronunciation":"","category":"🇹🇭 泰語拍檔潮語"},
+    {"thai":"อัญมณี","traditional":"鑽石","pronunciation":"","category":"🇹🇭 泰語拍檔潮語"},
+    {"thai":"คอนเนกชัน","traditional":"人脈, 關係","pronunciation":"","category":"🇹🇭 泰語拍檔潮語"},
+    {"thai":"เฮนรี่","traditional":"Henry, 亨利","pronunciation":"","category":"🇹🇭 泰語拍檔潮語"},
+    {"thai":"จันทบุรี","traditional":"尖竹汶府","pronunciation":"","category":"🇹🇭 泰語拍檔潮語"}
 ];
