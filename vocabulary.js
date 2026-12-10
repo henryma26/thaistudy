@@ -5321,5 +5321,11 @@ const vocabularyDataList = [
     {"thai":"โตมาถึง","traditional":"大個左先至…","pronunciation":"","category":"20261201 新字"},
     {"thai":"แม้แต่","traditional":"就連…","pronunciation":"","category":"20261201 新字","remark":"通常都會配 ยัง/ก็, 變成”連…都…”"},
     {"thai":"ผู้ลี้ภัย","traditional":"難民","pronunciation":"phu li phai","category":"📰 新聞新字"},
-    {"thai":"ส่งผู้ร้ายข้ามแดน","traditional":"引渡罪犯","pronunciation":"song phu rai kham daen","category":"📰 新聞新字"}
+    {"thai":"ส่งผู้ร้ายข้ามแดน","traditional":"引渡罪犯","pronunciation":"song phu rai kham daen","category":"📰 新聞新字"},
+    {"thai":"ใจฟู","traditional":"心都甜埋／個心暖笠笠","pronunciation":"jai-foo","category":"🇹🇭 泰語拍檔潮語","remark":"形容開心到心都溶化嘅感覺，好啱用嚟讚人或者表達甜蜜"},
+    {"thai":"ชิลๆ","traditional":"好chill／輕鬆寫意","pronunciation":"chill-chill","category":"🇹🇭 泰語拍檔潮語","remark":"泰式英文借詞，講氣氛輕鬆自在"},
+    {"thai":"ติดแกรม","traditional":"沉迷打卡／ig上癮","pronunciation":"tit-gram","category":"🇹🇭 泰語拍檔潮語","remark":"新潮講法，gram 指 Instagram，後生仔女成日用"},
+    {"thai":"จึ้ง","traditional":"好正、好犀利、夠晒爆","pronunciation":"jeung","category":"🇹🇭 泰語拍檔潮語","remark":"潮語，讚人或者件事好出眾好有型"},
+    {"thai":"ปัง","traditional":"好掂、好出色","pronunciation":"pang","category":"🇹🇭 泰語拍檔潮語","remark":"讚人打扮或作品好出眾，好常用"},
+    {"thai":"อินฟลูฯ","traditional":"influencer、網紅","pronunciation":"in-flu","category":"🇹🇭 泰語拍檔潮語","remark":"泰國人日常縮寫，講KOL/網紅好自然"}
 ];
