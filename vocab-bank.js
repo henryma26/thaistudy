@@ -133,18 +133,47 @@ function mergeLocalAddedIntoVocabBank() {
     if (typeof resetVocabMapCache === 'function') resetVocabMapCache();
 }
 
+const CLOUD_WEB_ADDED_CATEGORIES = new Set([
+    '📰 新聞新字',
+    '💬 AI 對話新字',
+    '🇹🇭 泰語拍檔潮語',
+    '✨ 自訂新字'
+]);
+
+function getCloudWebAddedEntries() {
+    if (typeof vocabularyDataList === 'undefined' || !Array.isArray(vocabularyDataList)) return [];
+    const localUnsyncedKeys = new Set(
+        getLocalAddedVocabList()
+            .filter(i => !i.syncedAt)
+            .map(i => normalizeThaiVocabKey(i.thai))
+    );
+    const out = [];
+    for (let i = vocabularyDataList.length - 1; i >= 0; i--) {
+        const w = vocabularyDataList[i];
+        if (!w || !w.thai) continue;
+        const key = normalizeThaiVocabKey(w.thai);
+        if (localUnsyncedKeys.has(key)) continue;
+        if (CLOUD_WEB_ADDED_CATEGORIES.has(w.category)) {
+            out.push(w);
+        }
+    }
+    return out;
+}
+
 function refreshVocabBankUiBadges() {
     const total = (typeof vocabularyDataList !== 'undefined' && Array.isArray(vocabularyDataList))
         ? vocabularyDataList.length
         : 0;
     const localList = getLocalAddedVocabList();
     const unsynced = localList.filter(i => !i.syncedAt).length;
+    const cloudAdded = getCloudWebAddedEntries().length;
+    const totalExpanded = unsynced + cloudAdded;
 
     document.querySelectorAll('.vocab-bank-total-count').forEach(el => {
         el.textContent = total.toLocaleString('en-US');
     });
     document.querySelectorAll('.vocab-bank-added-count').forEach(el => {
-        el.textContent = String(localList.length);
+        el.textContent = String(totalExpanded);
     });
     document.querySelectorAll('.vocab-bank-unsynced-count').forEach(el => {
         el.textContent = String(unsynced);
@@ -802,6 +831,89 @@ async function syncVocabBankToGitHub() {
     }
 }
 
+async function pullLatestVocabFromGitHub(silent = false) {
+    if (typeof vocabularyDataList === 'undefined' || !Array.isArray(vocabularyDataList)) return 0;
+    const cfg = getVocabGitHubConfig();
+    const pullBtn = document.getElementById('vb-pull-now-btn');
+    if (!silent && pullBtn) {
+        pullBtn.disabled = true;
+        pullBtn.textContent = '⏳ 正在從 GitHub 拉取最新生字庫…';
+    }
+
+    try {
+        let remoteText = '';
+        // If user has a GitHub PAT saved, Git Data API has zero CDN cache delay!
+        if (cfg.token) {
+            try {
+                const baseApi = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`;
+                const refData = await ghApiFetch(`${baseApi}/git/ref/heads/${encodeURIComponent(cfg.branch)}`, cfg.token);
+                const commitData = await ghApiFetch(`${baseApi}/git/commits/${refData.object.sha}`, cfg.token);
+                const treeData = await ghApiFetch(`${baseApi}/git/trees/${commitData.tree.sha}`, cfg.token);
+                const vocabNode = (treeData.tree || []).find(n => n.path === 'vocabulary.js');
+                if (vocabNode) {
+                    const blob = await ghApiFetch(`${baseApi}/git/blobs/${vocabNode.sha}`, cfg.token);
+                    remoteText = decodeBase64Utf8(blob.content);
+                }
+            } catch (apiErr) {
+                console.warn('GitHub API pull fallback to raw:', apiErr.message);
+            }
+        }
+
+        // Public repo fallback: raw.githubusercontent.com with cache-buster
+        if (!remoteText) {
+            const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/${encodeURIComponent(cfg.branch)}/vocabulary.js?t=${Date.now()}`;
+            const res = await fetch(rawUrl, { cache: 'no-store' });
+            if (!res.ok) throw new Error(`無法下載遠端 vocabulary.js (HTTP ${res.status})`);
+            remoteText = await res.text();
+        }
+
+        const startIdx = remoteText.indexOf('[');
+        const endIdx = remoteText.lastIndexOf(']');
+        if (startIdx === -1 || endIdx === -1) throw new Error('遠端 vocabulary.js 格式無效');
+        const remoteEntries = JSON.parse(remoteText.slice(startIdx, endIdx + 1));
+        if (!Array.isArray(remoteEntries) || !remoteEntries.length) return 0;
+
+        // Replace base entries with latest remote entries + re-merge any local unsynced words
+        const prevLen = vocabularyDataList.length;
+        const prevKeys = new Set(vocabularyDataList.map(w => normalizeThaiVocabKey(w.thai)));
+        let newlyPulled = 0;
+
+        vocabularyDataList.length = 0;
+        for (const item of remoteEntries) {
+            if (!item || !item.thai) continue;
+            const key = normalizeThaiVocabKey(item.thai);
+            if (key && !prevKeys.has(key)) newlyPulled++;
+            vocabularyDataList.push(item);
+        }
+        _vocabBankBaseCount = vocabularyDataList.length;
+
+        mergeLocalAddedIntoVocabBank();
+        refreshVocabBankUiBadges();
+        renderVocabBankModalList();
+
+        if (!silent) {
+            if (newlyPulled > 0) {
+                showVocabBankToast(`✅ 已從 GitHub 拉取 ${newlyPulled} 個最新生字（目前共 ${vocabularyDataList.length.toLocaleString('en-US')} 字）`, 'success');
+            } else {
+                showVocabBankToast(`✅ 已經係 GitHub 最新版本（共 ${vocabularyDataList.length.toLocaleString('en-US')} 字）`, 'info');
+            }
+        } else if (newlyPulled > 0 && vocabularyDataList.length > prevLen) {
+            showVocabBankToast(`☁️ 已自動同步 GitHub 最新 ${newlyPulled} 個生字（共 ${vocabularyDataList.length.toLocaleString('en-US')} 字）`, 'success');
+        }
+        return newlyPulled;
+    } catch (err) {
+        if (!silent) {
+            showVocabBankToast(`❌ 拉取失敗：${err.message || String(err)}`, 'error');
+        }
+        return 0;
+    } finally {
+        if (!silent && pullBtn) {
+            pullBtn.disabled = false;
+            pullBtn.textContent = '🔄 從 GitHub 拉取最新字庫';
+        }
+    }
+}
+
 // =========================================================================
 // Self-Contained Vocabulary Bank Management Modal
 // =========================================================================
@@ -831,7 +943,7 @@ function ensureVocabBankModal() {
                 </div>
                 <div class="bg-white rounded-xl border py-2 px-2">
                     <div class="text-lg font-black text-emerald-600 vocab-bank-added-count">0</div>
-                    <div class="text-[10px] font-bold text-slate-400">本機新增</div>
+                    <div class="text-[10px] font-bold text-slate-400">網頁擴充生字（雲端＋本機）</div>
                 </div>
                 <div class="bg-white rounded-xl border py-2 px-2">
                     <div class="text-lg font-black text-amber-600 vocab-bank-unsynced-count">0</div>
@@ -840,9 +952,9 @@ function ensureVocabBankModal() {
             </div>
 
             <!-- Tabs -->
-            <div class="px-6 pt-3 pb-2 border-b flex gap-2 bg-white">
+            <div class="px-6 pt-3 pb-2 border-b flex flex-wrap gap-2 bg-white">
                 <button type="button" data-vbtab="add" onclick="switchVocabBankTab('add')" class="vb-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white">➕ 新增生字（即時查重）</button>
-                <button type="button" data-vbtab="list" onclick="switchVocabBankTab('list')" class="vb-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">📋 新增清單 / 匯出 CSV</button>
+                <button type="button" data-vbtab="list" onclick="switchVocabBankTab('list')" class="vb-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">📋 雲端／新增清單 & CSV</button>
                 <button type="button" data-vbtab="sync" onclick="switchVocabBankTab('sync')" class="vb-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">☁️ GitHub 同步</button>
             </div>
 
@@ -887,12 +999,13 @@ function ensureVocabBankModal() {
                     </div>
                 </div>
 
-                <!-- Tab 2: Locally Added Words List & CSV Export -->
+                <!-- Tab 2: Locally Added + Cloud Synced Words List & CSV Export -->
                 <div id="vb-panel-list" class="hidden space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border rounded-2xl p-3.5">
-                        <div class="text-xs text-slate-600">CSV 格式完全兼容 <code>20261201.csv</code>（標題 / Remark / 中文意思）</div>
+                        <div class="text-xs text-slate-600">自動顯示本機待同步＋GitHub 雲端最新生字（免快取延遲）</div>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" onclick="exportVocabBankCsv(true)" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition">📥 匯出新增生字 (CSV)</button>
+                            <button type="button" id="vb-pull-now-btn" onclick="pullLatestVocabFromGitHub(false)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition">🔄 從 GitHub 拉取最新字庫</button>
+                            <button type="button" onclick="exportVocabBankCsv(true)" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition">📥 匯出本機新增 (CSV)</button>
                             <button type="button" onclick="exportVocabBankCsv(false)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold transition">📦 匯出完整字庫 (CSV)</button>
                         </div>
                     </div>
@@ -934,9 +1047,14 @@ function ensureVocabBankModal() {
                         </div>
                     </div>
 
-                    <button type="button" id="vb-sync-now-btn" onclick="syncVocabBankToGitHub()" class="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-2xl font-black text-sm shadow-md transition">
-                        ☁️ 立即去重並同步至 GitHub
-                    </button>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button type="button" id="vb-sync-now-btn" onclick="syncVocabBankToGitHub()" class="py-3.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-2xl font-black text-sm shadow-md transition">
+                            ☁️ 上傳待同步新字至 GitHub
+                        </button>
+                        <button type="button" onclick="pullLatestVocabFromGitHub(false)" class="py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-sm shadow-md transition">
+                            🔄 從 GitHub 拉取最新字庫
+                        </button>
+                    </div>
 
                     <div id="vb-sync-status" class="hidden"></div>
                 </div>
@@ -1085,40 +1203,62 @@ function saveVocabGitHubTokenOnly() {
 function renderVocabBankModalList() {
     const container = document.getElementById('vb-added-list');
     if (!container) return;
-    const list = getLocalAddedVocabList();
-    if (!list.length) {
-        container.innerHTML = `<div class="text-center py-8 text-xs text-slate-400 border-2 border-dashed rounded-2xl">暫時未有透過網頁新增嘅生字。<br>你可以喺新聞教室、AI 泰文導師、AI 對話或上面手動加入！</div>`;
+    const localUnsynced = getLocalAddedVocabList().filter(i => !i.syncedAt);
+    const cloudAdded = getCloudWebAddedEntries();
+
+    if (!localUnsynced.length && !cloudAdded.length) {
+        container.innerHTML = `<div class="text-center py-8 text-xs text-slate-400 border-2 border-dashed rounded-2xl">暫時未有透過網頁新增嘅生字。<br>你可以喺新聞教室、AI 泰文導師、AI 對話或上面手動加入，或者撳「🔄 從 GitHub 拉取最新字庫」！</div>`;
         return;
     }
+
     container.innerHTML = '';
-    list.forEach(item => {
-        const row = document.createElement('div');
-        row.className = 'flex items-start justify-between gap-2 p-3 bg-white border rounded-2xl text-xs';
-        const syncBadge = item.syncedAt
-            ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">☁️ 已同步</span>`
-            : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">💾 未同步</span>`;
-        row.innerHTML = `
-            <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="thai-font font-black text-base text-slate-900">${escapeVocabBankHtml(item.thai)}</span>
-                    ${item.pronunciation ? `<span class="text-slate-400 font-mono text-[11px]">${escapeVocabBankHtml(item.pronunciation)}</span>` : ''}
-                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeVocabBankHtml(item.category || '✨ 自訂新字')}</span>
-                    ${syncBadge}
+
+    const renderSection = (title, items, isLocalUnsynced) => {
+        if (!items.length) return;
+        const heading = document.createElement('div');
+        heading.className = 'text-[11px] font-black text-slate-500 uppercase tracking-wider pt-2 pb-1';
+        heading.textContent = `${title}（${items.length}）`;
+        container.appendChild(heading);
+
+        items.forEach(item => {
+            const inSrs = isWordInSrsStore(item.thai);
+            const row = document.createElement('div');
+            row.className = 'flex items-start justify-between gap-2 p-3 bg-white border rounded-2xl text-xs';
+            const syncBadge = isLocalUnsynced
+                ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">💾 待同步 GitHub</span>`
+                : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">☁️ GitHub 已同步</span>`;
+            row.innerHTML = `
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="thai-font font-black text-base text-slate-900">${escapeVocabBankHtml(item.thai)}</span>
+                        ${item.pronunciation ? `<span class="text-slate-400 font-mono text-[11px]">${escapeVocabBankHtml(item.pronunciation)}</span>` : ''}
+                        <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeVocabBankHtml(item.category || '✨ 自訂新字')}</span>
+                        ${syncBadge}
+                    </div>
+                    <div class="text-slate-700 font-medium mt-0.5">${escapeVocabBankHtml(item.traditional)}</div>
+                    ${item.remark ? `<div class="text-[11px] text-amber-700 mt-0.5">📝 ${escapeVocabBankHtml(item.remark)}</div>` : ''}
                 </div>
-                <div class="text-slate-700 font-medium mt-0.5">${escapeVocabBankHtml(item.traditional)}</div>
-                ${item.remark ? `<div class="text-[11px] text-amber-700 mt-0.5">📝 ${escapeVocabBankHtml(item.remark)}</div>` : ''}
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-                <button type="button" class="vb-play-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">🔊</button>
-                <button type="button" class="vb-del-btn px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold">✕</button>
-            </div>`;
-        row.querySelector('.vb-play-btn').onclick = () => {
-            if (typeof playAudio === 'function') playAudio(item.thai);
-            else if (typeof playThaiAudio === 'function') playThaiAudio(item.thai);
-        };
-        row.querySelector('.vb-del-btn').onclick = () => removeLocalAddedVocab(item.thai);
-        container.appendChild(row);
-    });
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" class="vb-play-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">🔊</button>
+                    <button type="button" ${inSrs ? 'disabled' : ''} class="vb-srs-btn ${inSrs ? 'px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-100 text-emerald-700' : 'px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-500 hover:bg-amber-600 text-white'}">${inSrs ? '✓ SRS' : '＋SRS'}</button>
+                    ${isLocalUnsynced ? `<button type="button" class="vb-del-btn px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold">✕</button>` : ''}
+                </div>`;
+            row.querySelector('.vb-play-btn').onclick = () => {
+                if (typeof playAudio === 'function') playAudio(item.thai);
+                else if (typeof playThaiAudio === 'function') playThaiAudio(item.thai);
+            };
+            const srsBtn = row.querySelector('.vb-srs-btn');
+            if (srsBtn && !inSrs) {
+                srsBtn.onclick = () => addWordToSrsOnly(item, srsBtn);
+            }
+            const delBtn = row.querySelector('.vb-del-btn');
+            if (delBtn) delBtn.onclick = () => removeLocalAddedVocab(item.thai);
+            container.appendChild(row);
+        });
+    };
+
+    renderSection('💾 本機待同步新字', localUnsynced, true);
+    renderSection('☁️ GitHub 雲端最新收錄生字', cloudAdded, false);
 }
 
 // Auto-merge locally added words into vocabularyDataList immediately on script load
@@ -1127,4 +1267,6 @@ mergeLocalAddedIntoVocabBank();
 document.addEventListener('DOMContentLoaded', () => {
     mergeLocalAddedIntoVocabBank();
     refreshVocabBankUiBadges();
+    // Silently pull latest vocabulary.js from GitHub to bypass browser / GitHub Pages CDN cache on other devices
+    pullLatestVocabFromGitHub(true);
 });
