@@ -739,7 +739,8 @@ async function syncVocabBankToGitHub() {
 
         const treeData = await ghApiFetch(`${baseApi}/git/trees/${baseTreeSha}`, cfg.token);
         const vocabNode = (treeData.tree || []).find(n => n.path === 'vocabulary.js');
-        const csvNode = (treeData.tree || []).find(n => n.path === '20261201.csv');
+        const csvNode = (treeData.tree || []).find(n => n.path === '20261211.csv')
+            || (treeData.tree || []).find(n => n.path === '20261201.csv');
         if (!vocabNode) {
             throw new Error('喺 GitHub repo 根目錄搵唔到 vocabulary.js。');
         }
@@ -796,7 +797,7 @@ async function syncVocabBankToGitHub() {
 
         const treeUpdates = [];
 
-        setStatus(`⏳ 步驟 3/4：上傳 ${toAppend.length} 個新字（更新 vocabulary.js${csvNode ? ' ＋ 20261201.csv' : ''}）…`);
+        setStatus(`⏳ 步驟 3/4：上傳 ${toAppend.length} 個新字（更新 vocabulary.js${csvNode ? ` ＋ ${csvNode.path}` : ''}）…`);
         const newVocabBlob = await ghApiFetch(`${baseApi}/git/blobs`, cfg.token, {
             method: 'POST',
             body: JSON.stringify({ content: encodeUtf8Base64(newVocabJsContent), encoding: 'base64' })
@@ -808,7 +809,7 @@ async function syncVocabBankToGitHub() {
             sha: newVocabBlob.sha
         });
 
-        // Also keep 20261201.csv in sync if present in repo
+        // Also keep latest CSV in sync if present in repo
         if (csvNode) {
             const csvBlob = await ghApiFetch(`${baseApi}/git/blobs/${csvNode.sha}`, cfg.token);
             const remoteCsvText = decodeBase64Utf8(csvBlob.content);
@@ -820,7 +821,7 @@ async function syncVocabBankToGitHub() {
                 body: JSON.stringify({ content: encodeUtf8Base64(newCsvContent), encoding: 'base64' })
             });
             treeUpdates.push({
-                path: '20261201.csv',
+                path: csvNode.path,
                 mode: '100644',
                 type: 'blob',
                 sha: newCsvBlob.sha
@@ -856,7 +857,7 @@ async function syncVocabBankToGitHub() {
         const commitUrl = `https://github.com/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/commit/${newCommit.sha}`;
         setStatus(
             `✅ <b>同步成功！</b> 已新增 <b>${toAppend.length}</b> 個生字到 GitHub（總字庫達 <b>${mergedRemoteEntries.length.toLocaleString('en-US')}</b> 字${skippedDups.length ? `，另自動略過 ${skippedDups.length} 個已存在字` : ''}）。<br>` +
-            `已同步更新 <code>vocabulary.js</code>${csvNode ? ' 及 <code>20261201.csv</code>' : ''} · ` +
+            `已同步更新 <code>vocabulary.js</code>${csvNode ? ` 及 <code>${csvNode.path}</code>` : ''} · ` +
             `<a href="${commitUrl}" target="_blank" rel="noopener" class="underline font-bold">查看 Commit (${newCommit.sha.slice(0, 7)}) ↗</a>`,
             'success'
         );

@@ -325,9 +325,13 @@
                     <h3 class="font-black text-slate-800 mb-1">📦 精選主題詞包（一鍵導入 SRS）</h3>
                     <p class="text-xs text-slate-400 mb-4">附齊拼音同廣東話釋義，優先攻克最實用高頻詞</p>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button type="button" onclick="addCategoryToSrs('20261211 新字', this)" class="sm:col-span-2 p-3.5 text-left rounded-2xl border-2 border-emerald-200 bg-emerald-50/50 hover:border-emerald-400 transition">
+                            <div class="font-bold text-sm text-emerald-900">🆕 20261211 最新加入生字（27 詞）</div>
+                            <div class="text-[11px] text-emerald-700 mt-1">新聞時事（ฝ่ายอนุรักษนิยม、คะแนนเสียง）＋地道生活（สายบาร์、สายมู、ทองหล่อ 等）</div>
+                        </button>
                         <button type="button" onclick="addCategoryToSrs('20261201 新字', this)" class="sm:col-span-2 p-3.5 text-left rounded-2xl border-2 border-amber-200 bg-amber-50/50 hover:border-amber-400 transition">
-                            <div class="font-bold text-sm text-amber-900">🆕 20261201 最新加入生字（79 詞）</div>
-                            <div class="text-[11px] text-amber-700 mt-1">包含最新整理嘅口語、潮語（ตัวตึง、เจ้าถิ่น 等）與你嘅個人筆記</div>
+                            <div class="font-bold text-sm text-amber-900">🆕 20261201 加入生字（79 詞）</div>
+                            <div class="text-[11px] text-amber-700 mt-1">包含口語、潮語（ตัวตึง、เจ้าถิ่น 等）與你嘅個人筆記</div>
                         </button>
                         <button type="button" onclick="addCuratedPackToSrs('cutfl_connectors', this)" class="p-3.5 text-left rounded-2xl border hover:border-amber-400 hover:bg-amber-50/40 transition">
                             <div class="font-bold text-sm text-slate-800">🎯 CU-TFL 高分連接詞</div>
@@ -348,7 +352,7 @@
                     </div>
                 </div>
                 <div class="bg-white rounded-3xl border p-6">
-                    <h3 class="font-black text-slate-800 mb-1">🔍 搜尋 <span class="vocab-bank-total-count">5,321</span> 字庫加入 SRS</h3>
+                    <h3 class="font-black text-slate-800 mb-1">🔍 搜尋 <span class="vocab-bank-total-count">5,364</span> 字庫加入 SRS</h3>
                     <p class="text-xs text-slate-400 mb-4">輸入中文、泰文、拼音或筆記關鍵詞，即搜即聽即收藏</p>
                     <input id="srs-vocab-search" type="text" oninput="searchVocabForSrs()" placeholder="例：會議、價錢、บริษัท、ราคา…" class="w-full p-3 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-amber-400">
                     <div id="srs-vocab-results" class="hidden mt-3 space-y-2 max-h-60 overflow-y-auto"></div>
