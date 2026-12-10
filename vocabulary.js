@@ -5365,5 +5365,11 @@ const vocabularyDataList = [
     {"thai":"พี่บอกเลยว่า","traditional":"我話你知丫, 我同你講呀","pronunciation":"","category":"20261211 新字"},
     {"thai":"ปังมาก","traditional":"好掂/爆紅","pronunciation":"pang mak","category":"🇹🇭 泰語拍檔潮語","remark":"形容事物非常成功、有氣勢，泰國後生仔女常用嚟讚嘢好正"},
     {"thai":"ฟีลแบบ","traditional":"感覺就係/氛圍好似","pronunciation":"feel baep","category":"🇹🇭 泰語拍檔潮語","remark":"口語化咁講「個feel就係」，好自然嘅LINE用語"},
-    {"thai":"เนาะ","traditional":"係咪先/囉","pronunciation":"noh","category":"🇹🇭 泰語拍檔潮語","remark":"親切嘅語氣詞，好似廣東話嘅「啦係咪先」，帶啲撒嬌同認同感"}
+    {"thai":"เนาะ","traditional":"係咪先/囉","pronunciation":"noh","category":"🇹🇭 泰語拍檔潮語","remark":"親切嘅語氣詞，好似廣東話嘅「啦係咪先」，帶啲撒嬌同認同感"},
+    {"thai":"นักภาษาศาสตร์","traditional":"nák phaa-sǎa-sàat","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"ชี้ว่า","traditional":"chíi wâa","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"การเรียนภาษา","traditional":"kaan-rian phaa-sǎa","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"การจำศัพท์","traditional":"kaan-jam sàp","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"แยกกันเป็นคำ ๆ","traditional":"yâek-kan pen kam-kam","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"เกิดจาก","traditional":"kə̀ət-càak","pronunciation":"","category":"💬 AI 對話新字"}
 ];
