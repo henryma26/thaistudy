@@ -5327,5 +5327,7 @@ const vocabularyDataList = [
     {"thai":"ติดแกรม","traditional":"沉迷打卡／ig上癮","pronunciation":"tit-gram","category":"🇹🇭 泰語拍檔潮語","remark":"新潮講法，gram 指 Instagram，後生仔女成日用"},
     {"thai":"จึ้ง","traditional":"好正、好犀利、夠晒爆","pronunciation":"jeung","category":"🇹🇭 泰語拍檔潮語","remark":"潮語，讚人或者件事好出眾好有型"},
     {"thai":"ปัง","traditional":"好掂、好出色","pronunciation":"pang","category":"🇹🇭 泰語拍檔潮語","remark":"讚人打扮或作品好出眾，好常用"},
-    {"thai":"อินฟลูฯ","traditional":"influencer、網紅","pronunciation":"in-flu","category":"🇹🇭 泰語拍檔潮語","remark":"泰國人日常縮寫，講KOL/網紅好自然"}
+    {"thai":"อินฟลูฯ","traditional":"influencer、網紅","pronunciation":"in-flu","category":"🇹🇭 泰語拍檔潮語","remark":"泰國人日常縮寫，講KOL/網紅好自然"},
+    {"thai":"กำลังอิน","traditional":"沉迷","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"ทำถึง","traditional":"全力以赴","pronunciation":"","category":"🇹🇭 泰語拍檔潮語"}
 ];
