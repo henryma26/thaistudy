@@ -160,6 +160,7 @@ const CLOUD_WEB_ADDED_CATEGORIES = new Set([
     '📰 新聞新字',
     '💬 AI 對話新字',
     '🇹🇭 泰語拍檔潮語',
+    '🎓 CU-TFL 正式詞彙',
     '✨ 自訂新字'
 ]);
 
@@ -1005,10 +1006,11 @@ function ensureVocabBankModal() {
                             <label class="block text-xs font-bold text-slate-600 mb-1">詞彙類別</label>
                             <select id="vb-add-cat" class="w-full p-2.5 border rounded-xl text-sm bg-white outline-none focus:ring-2 focus:ring-indigo-400">
                                 <option value="✨ 自訂新字">✨ 自訂新字</option>
+                                <option value="🎓 CU-TFL 正式詞彙">🎓 CU-TFL 正式詞彙</option>
                                 <option value="📰 新聞新字">📰 新聞新字</option>
                                 <option value="💬 AI 對話新字">💬 AI 對話新字</option>
                                 <option value="🇹🇭 泰語拍檔潮語">🇹🇭 泰語拍檔潮語</option>
-                                <option value="20261201 新字">20261201 新字</option>
+                                <option value="20261211 新字">20261211 新字</option>
                             </select>
                         </div>
                         <div>

@@ -9,6 +9,7 @@
 // =====================
 
 const BUDDY_PERSONAS_KEY = 'thai_buddy_personas_v1';
+const BUDDY_DELETED_DEFAULTS_KEY = 'thai_buddy_deleted_defaults_v1';
 const BUDDY_ACTIVE_ID_KEY = 'thai_buddy_active_id_v1';
 const BUDDY_CHATS_KEY = 'thai_buddy_chats_v1';
 const BUDDY_TYPING_STATS_KEY = 'thai_buddy_typing_stats_v1';
@@ -17,6 +18,23 @@ const LS_CUSTOM_VOCAB_KEY = 'thai_custom_vocab';
 const LS_DAILY_KEY = 'cutfl_daily';
 
 const DEFAULT_BUDDY_PERSONAS = [
+    {
+        id: 'cutfl-examiner',
+        avatar: '🎓',
+        name: 'อ.ดร.สมชาย (CU-TFL 口試考官)',
+        role: '朱拉隆功大學 CU-TFL 模擬口試官・正式泰文考場語氣',
+        age: '朱拉隆功大學 · 正式考試語域',
+        tone: 'สุภาพเป็นทางการ（全程正式考場敬語：使用 กระผม/คุณ、ครับ，嚴謹禮貌、絕不用口語縮寫或網絡潮語）',
+        slangLevel: 'formal',
+        interests: 'CU-TFL 四階段口試（自我介紹、經歷描述、社會／經濟／科技議題分析、深度反問追問）、正式連接詞與高分結構',
+        customNote: '完全模擬真實朱拉隆功大學 CU-TFL 口試考官風格：由淺入深逐輪發問並針對你嘅論點禮貌追問；絕不夾雜網絡潮語，每輪按 CU-TFL 等級標準（Intermediate / Advanced / Superior）點評，並示範更正式高分嘅書面／答辯泰文。',
+        openingTh: 'สวัสดีครับ ยินดีต้อนรับเข้าสู่การทดสอบทักษะการพูดภาษาไทยระดับ CU-TFL นะครับ กระผมคือกรรมการผู้สอบในวันนี้ ก่อนที่เราจะเริ่มการสนทนาในหัวข้อเชิงลึก ขอให้คุณช่วยแนะนำตัวเองโดยสังเขป พร้อมทั้งอธิบายเหตุผลที่สนใจศึกษาภาษาไทยและเป้าหมายในการนำไปใช้ในอนาคตด้วยครับ',
+        openingZh: '你好，歡迎參加 CU-TFL 泰語口語能力模擬測試。本人是今日的口試考官。在進入深度討論題目之前，請先簡要自我介紹，並說明你學習泰語的原因以及未來的應用目標。',
+        openingQuickReplies: [
+            'สวัสดีครับ กระผมชื่อเฮนรี่ มาจากฮ่องกงครับ ปัจจุบันทำงานประจำและกำลังเตรียมตัวสอบ CU-TFL เพื่อนำทักษะภาษาไทยไปต่อยอดธุรกิจในประเทศไทยครับ',
+            'สวัสดีครับ ขอเริ่มจากการแนะนำตัวเองนะครับ เหตุผลหลักที่ผมศึกษาภาษาไทยเนื่องจากมีความสนใจในวัฒนธรรมและศักยภาพทางเศรษฐกิจของประเทศไทยครับ'
+        ]
+    },
     {
         id: 'p-mint',
         avatar: '🧋',
@@ -97,6 +115,15 @@ const STARTER_TOPICS = [
     { label: '🛍️ 週末行市集攻略', text: 'เสาร์อาทิตย์นี้คนกรุงเทพฯ ชอบไปเดินเที่ยวที่ไหนกันครับ นอกจากจตุจักรแล้วมีที่อื่นอีกมั้ย' }
 ];
 
+const CUTFL_STARTER_TOPICS = [
+    { label: '🎓 自我介紹與應試目標', text: 'สวัสดีครับ กระผมชื่อเฮนรี่ มาจากฮ่องกงครับ เหตุผลที่ผมเรียนภาษาไทยเนื่องจากต้องการสอบ CU-TFL และพัฒนาโอกาสทางธุรกิจในประเทศไทยครับ' },
+    { label: '💼 泰港商務與市場觀察', text: 'ในมุมมองของผม ตลาดอีคอมเมิร์ซในประเทศไทยมีศักยภาพในการเติบโตสูงมากครับ อยากให้กรรมการลองตั้งคำถามเชิงลึกในหัวข้อธุรกิจได้ครับ' },
+    { label: '🤖 AI 對職場嘅影響', text: 'กระผมพร้อมอภิปรายในหัวข้อผลกระทบของปัญญาประดิษฐ์ต่อตลาดแรงงานในปัจจุบันครับ เชิญกรรมการตั้งคำถามได้เลยครับ' },
+    { label: '🌿 旅遊業與環保平衡', text: 'ผมสนใจประเด็นการพัฒนาการท่องเที่ยวอย่างยั่งยืนและการอนุรักษ์สิ่งแวดล้อมในประเทศไทยครับ ขอเชิญกรรมการถามคำถามในหัวข้อนี้ครับ' },
+    { label: '🏢 遠距工作 vs 辦公室', text: 'ในส่วนของรูปแบบการทำงาน ผมมองว่าการทำงานทางไกลมีทั้งข้อดีและข้อจำกัดครับ กรรมการมีความเห็นหรือคำถามเพิ่มเติมในประเด็นนี้หรือไม่ครับ' },
+    { label: '📊 請考官總評今日表現', text: 'ขอรบกวนกรรมการช่วยประเมินภาพรวมการตอบคำถามของผมในวันนี้ พร้อมให้ข้อเสนอแนะเพื่อพัฒนาไปสู่ระดับ Advanced หรือ Superior ด้วยครับ' }
+];
+
 let buddyPersonas = [];
 let activePersonaId = 'p-mint';
 let buddyChats = {}; // { personaId: [ { role, th, zh, slangs, polish, quickReplies, typingMeta, ts } ] }
@@ -172,22 +199,31 @@ function countThaiChars(str) {
     return (String(str || '').match(/[\u0E00-\u0E7F]/g) || []).length;
 }
 
-function saveWordToSharedSrs(thai, meaning, pron, btn) {
+function isFormalPersona(p) {
+    return Boolean(p && p.slangLevel === 'formal');
+}
+
+function getPersonaVocabCategory(p) {
+    return isFormalPersona(p) ? '🎓 CU-TFL 正式詞彙' : '🇹🇭 泰語拍檔潮語';
+}
+
+function saveWordToSharedSrs(thai, meaning, pron, btn, categoryOverride) {
     const word = String(thai || '').trim();
     if (!word) return;
+    const cat = categoryOverride || getPersonaVocabCategory(getActivePersona());
     try {
         const custom = JSON.parse(localStorage.getItem(LS_CUSTOM_VOCAB_KEY) || '{}');
         custom[word] = {
             thai: word,
             traditional: meaning || custom[word]?.traditional || '',
             pronunciation: pron || custom[word]?.pronunciation || '',
-            category: '🇹🇭 泰語拍檔潮語'
+            category: cat
         };
         localStorage.setItem(LS_CUSTOM_VOCAB_KEY, JSON.stringify(custom));
 
         const srs = JSON.parse(localStorage.getItem(LS_SRS_KEY) || '{}');
         if (!srs[word]) {
-            srs[word] = { box: 0, due: todayKey(), meaning: meaning || '', pron: pron || '', category: '🇹🇭 泰語拍檔潮語' };
+            srs[word] = { box: 0, due: todayKey(), meaning: meaning || '', pron: pron || '', category: cat };
         } else {
             if (!srs[word].meaning && meaning) srs[word].meaning = meaning;
             if (!srs[word].pron && pron) srs[word].pron = pron;
@@ -203,14 +239,15 @@ function saveWordToSharedSrs(thai, meaning, pron, btn) {
     }
 }
 
-function saveWordToSharedVocabBank(thai, meaning, pron, remark, btn) {
+function saveWordToSharedVocabBank(thai, meaning, pron, remark, btn, categoryOverride) {
     if (typeof addWordToVocabBank !== 'function') return;
+    const cat = categoryOverride || getPersonaVocabCategory(getActivePersona());
     const res = addWordToVocabBank({
         thai,
         traditional: meaning || '',
         pronunciation: pron || '',
         remark: remark || '',
-        category: '🇹🇭 泰語拍檔潮語'
+        category: cat
     });
     if (btn && (res.status === 'added' || res.status === 'exists')) {
         btn.textContent = res.status === 'added' ? '✓ 已入庫' : '✓ 庫已有';
@@ -234,13 +271,46 @@ function recordSharedDailyWriting() {
 }
 
 // ---------- Persistence ----------
+function getDeletedDefaultPersonaIds() {
+    try {
+        const arr = JSON.parse(localStorage.getItem(BUDDY_DELETED_DEFAULTS_KEY) || '[]');
+        return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+        return [];
+    }
+}
+
 function loadBuddyState() {
+    let loadedSaved = false;
     try {
         const savedP = JSON.parse(localStorage.getItem(BUDDY_PERSONAS_KEY) || 'null');
-        buddyPersonas = Array.isArray(savedP) && savedP.length ? savedP : JSON.parse(JSON.stringify(DEFAULT_BUDDY_PERSONAS));
+        if (Array.isArray(savedP) && savedP.length) {
+            buddyPersonas = savedP;
+            loadedSaved = true;
+        } else {
+            buddyPersonas = JSON.parse(JSON.stringify(DEFAULT_BUDDY_PERSONAS));
+        }
     } catch (e) {
         buddyPersonas = JSON.parse(JSON.stringify(DEFAULT_BUDDY_PERSONAS));
     }
+
+    // Auto-inject newly added built-in personas (e.g. CU-TFL Examiner) for existing users
+    if (loadedSaved) {
+        const deletedIds = new Set(getDeletedDefaultPersonaIds());
+        const existingIds = new Set(buddyPersonas.map(p => p.id));
+        let injected = false;
+        for (const defP of DEFAULT_BUDDY_PERSONAS) {
+            if (!existingIds.has(defP.id) && !deletedIds.has(defP.id)) {
+                buddyPersonas.unshift(JSON.parse(JSON.stringify(defP)));
+                existingIds.add(defP.id);
+                injected = true;
+            }
+        }
+        if (injected) {
+            localStorage.setItem(BUDDY_PERSONAS_KEY, JSON.stringify(buddyPersonas));
+        }
+    }
+
     activePersonaId = localStorage.getItem(BUDDY_ACTIVE_ID_KEY) || buddyPersonas[0].id;
     if (!buddyPersonas.some(p => p.id === activePersonaId)) activePersonaId = buddyPersonas[0].id;
 
@@ -369,13 +439,19 @@ function renderPersonaList() {
     list.innerHTML = '';
     buddyPersonas.forEach(p => {
         const active = p.id === activePersonaId;
+        const formal = isFormalPersona(p);
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `w-full text-left p-3 rounded-2xl border-2 transition flex items-start gap-3 ${active ? 'border-emerald-500 bg-emerald-50/70 shadow-sm' : 'border-slate-100 bg-white hover:border-emerald-200'}`;
+        btn.className = formal
+            ? `w-full text-left p-3 rounded-2xl border-2 transition flex items-start gap-3 ${active ? 'border-indigo-500 bg-indigo-50/70 shadow-sm' : 'border-indigo-100 bg-white hover:border-indigo-300'}`
+            : `w-full text-left p-3 rounded-2xl border-2 transition flex items-start gap-3 ${active ? 'border-emerald-500 bg-emerald-50/70 shadow-sm' : 'border-slate-100 bg-white hover:border-emerald-200'}`;
         btn.innerHTML = `
-            <div class="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center text-xl shrink-0">${esc(p.avatar || '🇹🇭')}</div>
+            <div class="w-10 h-10 rounded-2xl ${formal ? 'bg-indigo-100' : 'bg-slate-100'} flex items-center justify-center text-xl shrink-0">${esc(p.avatar || '🇹🇭')}</div>
             <div class="min-w-0 flex-1">
-                <div class="font-black text-sm text-slate-900 truncate thai-font">${esc(p.name)}</div>
+                <div class="flex items-center gap-1.5">
+                    <span class="font-black text-sm text-slate-900 truncate thai-font">${esc(p.name)}</span>
+                    ${formal ? '<span class="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-full bg-indigo-600 text-white">正式考場</span>' : ''}
+                </div>
                 <div class="text-[11px] text-slate-500 truncate mt-0.5">${esc(p.role)}</div>
             </div>`;
         btn.onclick = () => selectPersona(p.id);
@@ -388,6 +464,7 @@ function selectPersona(id) {
     saveBuddyPersonas();
     renderPersonaList();
     renderActiveChatHeader();
+    renderStarterTopics();
     ensureOpeningMessage();
     renderChatMessages();
 }
@@ -424,18 +501,24 @@ function savePersonaFromModal(event) {
         alert('請填寫導師暱稱同角色背景！');
         return;
     }
+    const slangVal = document.getElementById('pm-slang').value || 'medium';
+    const isFormal = slangVal === 'formal';
     const data = {
         id: editId || ('custom-' + Date.now()),
-        avatar: document.getElementById('pm-avatar').value.trim() || '🇹🇭',
+        avatar: document.getElementById('pm-avatar').value.trim() || (isFormal ? '🎓' : '🇹🇭'),
         name,
         role,
-        age: document.getElementById('pm-age').value.trim() || '曼谷在地人',
+        age: document.getElementById('pm-age').value.trim() || (isFormal ? '正式考試語域' : '曼谷在地人'),
         tone: document.getElementById('pm-tone').value.trim(),
-        slangLevel: document.getElementById('pm-slang').value || 'medium',
+        slangLevel: slangVal,
         interests: document.getElementById('pm-interests').value.trim(),
         customNote: document.getElementById('pm-note').value.trim(),
-        openingTh: `หวัดดีจ้า! เราชื่อ${name.split(' ')[0]}นะ ยินดีที่ได้คุยกัน! วันนี้เป็นไงบ้าง มาแชทภาษาไทยเล่นกันป่ะ มีเรื่องอะไรอยากเม้าท์หรืออยากรู้เรื่องไทย ๆ ทักมาได้เลยนะ 😄`,
-        openingZh: `哈囉！我係 ${name}，好開心同你傾偈！今日過得點呀？一齊用泰文打字吹吓水，有咩泰國嘢想知隨時問我啦！`
+        openingTh: isFormal
+            ? `สวัสดีครับ กระผม${name.split(' ')[0]} ยินดีต้อนรับเข้าสู่การฝึกสนทนาภาษาไทยระดับทางการครับ ก่อนเริ่มต้น ขอเชิญคุณแนะนำตัวเองและแจ้งหัวข้อที่ต้องการอภิปรายในวันนี้ครับ`
+            : `หวัดดีจ้า! เราชื่อ${name.split(' ')[0]}นะ ยินดีที่ได้คุยกัน! วันนี้เป็นไงบ้าง มาแชทภาษาไทยเล่นกันป่ะ มีเรื่องอะไรอยากเม้าท์หรืออยากรู้เรื่องไทย ๆ ทักมาได้เลยนะ 😄`,
+        openingZh: isFormal
+            ? `你好，我是 ${name}，歡迎進入正式泰語模擬對練。開始之前，請先自我介紹並說明今日希望討論的主題。`
+            : `哈囉！我係 ${name}，好開心同你傾偈！今日過得點呀？一齊用泰文打字吹吓水，有咩泰國嘢想知隨時問我啦！`
     };
 
     if (editId) {
@@ -443,6 +526,9 @@ function savePersonaFromModal(event) {
         if (idx !== -1) {
             data.openingTh = buddyPersonas[idx].openingTh || data.openingTh;
             data.openingZh = buddyPersonas[idx].openingZh || data.openingZh;
+            if (buddyPersonas[idx].openingQuickReplies) {
+                data.openingQuickReplies = buddyPersonas[idx].openingQuickReplies;
+            }
             buddyPersonas[idx] = data;
         }
     } else {
@@ -453,6 +539,7 @@ function savePersonaFromModal(event) {
     closePersonaModal();
     renderPersonaList();
     renderActiveChatHeader();
+    renderStarterTopics();
     ensureOpeningMessage();
     renderChatMessages();
 }
@@ -461,6 +548,11 @@ function deleteCurrentPersona() {
     if (buddyPersonas.length <= 1) return;
     const p = getActivePersona();
     if (!confirm(`確定要刪除導師「${p.name}」同佢嘅對話紀錄嗎？`)) return;
+    if (DEFAULT_BUDDY_PERSONAS.some(d => d.id === p.id)) {
+        const deleted = new Set(getDeletedDefaultPersonaIds());
+        deleted.add(p.id);
+        localStorage.setItem(BUDDY_DELETED_DEFAULTS_KEY, JSON.stringify([...deleted]));
+    }
     buddyPersonas = buddyPersonas.filter(x => x.id !== p.id);
     delete buddyChats[p.id];
     activePersonaId = buddyPersonas[0].id;
@@ -473,25 +565,45 @@ function deleteCurrentPersona() {
 // ---------- Chat UI & Messaging ----------
 function renderActiveChatHeader() {
     const p = getActivePersona();
-    const slangMap = { light: '輕度口語', medium: '地道曼谷口語', high: '🔥 重度最新潮語' };
+    const slangMap = {
+        formal: '🎓 CU-TFL 正式考試模式',
+        light: '輕度口語',
+        medium: '地道曼谷口語',
+        high: '🔥 重度最新潮語'
+    };
     document.getElementById('chat-header-avatar').textContent = p.avatar || '🇹🇭';
     document.getElementById('chat-header-name').textContent = p.name;
     document.getElementById('chat-header-role').textContent = `${p.role} · ${p.age || ''}`;
     document.getElementById('chat-header-slang').textContent = slangMap[p.slangLevel] || '地道曼谷口語';
+
+    const inputEl = document.getElementById('buddy-input');
+    if (inputEl) {
+        inputEl.placeholder = isFormalPersona(p)
+            ? '用正式泰文回答 CU-TFL 考官提問…（Enter 送出，Shift+Enter 換行）'
+            : '用泰文打字回覆導師…（Enter 送出，Shift+Enter 換行）';
+    }
 }
 
 function ensureOpeningMessage() {
     const p = getActivePersona();
     if (!buddyChats[p.id] || !buddyChats[p.id].length) {
+        const defaultReplies = isFormalPersona(p)
+            ? [
+                'สวัสดีครับ กระผมชื่อเฮนรี่ มาจากฮ่องกงครับ ปัจจุบันกำลังเตรียมตัวสอบ CU-TFL เพื่อนำทักษะภาษาไทยไปใช้ในการทำงานและธุรกิจครับ',
+                'สวัสดีครับ ขอเริ่มจากการแนะนำตัวเองนะครับ เหตุผลที่ผมเรียนภาษาไทยเนื่องจากสนใจวัฒนธรรมและตลาดธุรกิจในประเทศไทยครับ'
+            ]
+            : [
+                'หวัดดีครับ! วันนี้สบายดีเลย ช่วงนี้ที่ไทยมีอะไรฮิตบ้างอะ',
+                'เหนื่อยนิดหน่อยครับ แต่อยากมาฝึกพิมพ์ไทยคุยเล่นด้วยนะ'
+            ];
         buddyChats[p.id] = [{
             role: 'assistant',
             th: p.openingTh,
             zh: p.openingZh,
             slangs: [],
-            quickReplies: [
-                'หวัดดีครับ! วันนี้สบายดีเลย ช่วงนี้ที่ไทยมีอะไรฮิตบ้างอะ',
-                'เหนื่อยนิดหน่อยครับ แต่อยากมาฝึกพิมพ์ไทยคุยเล่นด้วยนะ'
-            ],
+            quickReplies: Array.isArray(p.openingQuickReplies) && p.openingQuickReplies.length
+                ? p.openingQuickReplies
+                : defaultReplies,
             ts: Date.now()
         }];
         saveBuddyChats();
@@ -524,6 +636,8 @@ function renderChatMessages() {
     const quickBar = document.getElementById('buddy-quick-replies');
     if (!box) return;
     const p = getActivePersona();
+    const formal = isFormalPersona(p);
+    const vocabCat = getPersonaVocabCategory(p);
     const msgs = buddyChats[p.id] || [];
     box.innerHTML = '';
 
@@ -533,21 +647,27 @@ function renderChatMessages() {
             wrap.className = 'flex flex-col items-end space-y-1.5';
 
             const bubble = document.createElement('div');
-            bubble.className = 'max-w-[85%] sm:max-w-xl bg-emerald-600 text-white rounded-3xl rounded-tr-md px-4 py-3 shadow-sm';
+            bubble.className = formal
+                ? 'max-w-[85%] sm:max-w-xl bg-indigo-700 text-white rounded-3xl rounded-tr-md px-4 py-3 shadow-sm'
+                : 'max-w-[85%] sm:max-w-xl bg-emerald-600 text-white rounded-3xl rounded-tr-md px-4 py-3 shadow-sm';
             bubble.innerHTML = `
                 <div class="thai-font text-base leading-relaxed whitespace-pre-wrap">${esc(m.th)}</div>
-                ${m.typingMeta ? `<div class="text-[10px] text-emerald-100 mt-1 text-right">⌨️ ${m.typingMeta.cpm} 字/分 · ${m.typingMeta.thChars} 泰文字</div>` : ''}`;
+                ${m.typingMeta ? `<div class="text-[10px] ${formal ? 'text-indigo-200' : 'text-emerald-100'} mt-1 text-right">⌨️ ${m.typingMeta.cpm} 字/分 · ${m.typingMeta.thChars} 泰文字</div>` : ''}`;
             wrap.appendChild(bubble);
 
             if (m.polish && (m.polish.natural_th || m.polish.tip_zh)) {
                 const coach = document.createElement('div');
-                coach.className = 'max-w-[85%] sm:max-w-xl bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 text-xs text-slate-700 space-y-1';
+                coach.className = formal
+                    ? 'max-w-[85%] sm:max-w-xl bg-indigo-50 border border-indigo-200 rounded-2xl px-3.5 py-2.5 text-xs text-slate-700 space-y-1'
+                    : 'max-w-[85%] sm:max-w-xl bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 text-xs text-slate-700 space-y-1';
                 if (m.polish.natural_th) {
                     const row = document.createElement('div');
-                    row.innerHTML = `<span class="font-bold text-amber-800">✨ 泰國人 LINE 咁打更地道：</span><span class="thai-font font-bold text-slate-900">${esc(m.polish.natural_th)}</span> `;
+                    row.innerHTML = formal
+                        ? `<span class="font-bold text-indigo-800">🎓 CU-TFL 正式高分寫法示範：</span><span class="thai-font font-bold text-slate-900">${esc(m.polish.natural_th)}</span> `
+                        : `<span class="font-bold text-amber-800">✨ 泰國人 LINE 咁打更地道：</span><span class="thai-font font-bold text-slate-900">${esc(m.polish.natural_th)}</span> `;
                     const spk = document.createElement('button');
                     spk.type = 'button';
-                    spk.className = 'ml-1 text-amber-700 hover:scale-110 transition';
+                    spk.className = `ml-1 ${formal ? 'text-indigo-700' : 'text-amber-700'} hover:scale-110 transition`;
                     spk.textContent = '🔊';
                     spk.onclick = () => playThaiAudio(m.polish.natural_th);
                     row.appendChild(spk);
@@ -556,7 +676,7 @@ function renderChatMessages() {
                 if (m.polish.tip_zh) {
                     const tip = document.createElement('div');
                     tip.className = 'text-slate-600 leading-relaxed';
-                    tip.textContent = `💡 ${m.polish.tip_zh}`;
+                    tip.textContent = formal ? `📋 考官點評：${m.polish.tip_zh}` : `💡 ${m.polish.tip_zh}`;
                     coach.appendChild(tip);
                 }
                 wrap.appendChild(coach);
@@ -567,7 +687,7 @@ function renderChatMessages() {
             wrap.className = 'flex items-start gap-2.5 max-w-[92%] sm:max-w-2xl';
 
             const av = document.createElement('div');
-            av.className = 'w-9 h-9 rounded-2xl bg-white border shadow-xs flex items-center justify-center text-lg shrink-0 mt-0.5';
+            av.className = `w-9 h-9 rounded-2xl ${formal ? 'bg-indigo-50 border-indigo-200' : 'bg-white'} border shadow-xs flex items-center justify-center text-lg shrink-0 mt-0.5`;
             av.textContent = p.avatar || '🇹🇭';
             wrap.appendChild(av);
 
@@ -575,11 +695,13 @@ function renderChatMessages() {
             col.className = 'flex-1 min-w-0 space-y-2';
 
             const bubble = document.createElement('div');
-            bubble.className = 'bg-white border border-slate-200 rounded-3xl rounded-tl-md p-4 shadow-xs';
+            bubble.className = formal
+                ? 'bg-white border-2 border-indigo-100 rounded-3xl rounded-tl-md p-4 shadow-xs'
+                : 'bg-white border border-slate-200 rounded-3xl rounded-tl-md p-4 shadow-xs';
 
             const topBar = document.createElement('div');
             topBar.className = 'flex items-center justify-between gap-2 mb-1.5';
-            topBar.innerHTML = `<span class="text-[11px] font-bold text-emerald-700 thai-font">${esc(p.name)}</span>`;
+            topBar.innerHTML = `<span class="text-[11px] font-bold ${formal ? 'text-indigo-700' : 'text-emerald-700'} thai-font">${esc(p.name)}</span>`;
             const btns = document.createElement('div');
             btns.className = 'flex items-center gap-1';
             const audioBtn = document.createElement('button');
@@ -595,7 +717,7 @@ function renderChatMessages() {
             addBankQuickBtn.type = 'button';
             addBankQuickBtn.className = 'px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-lg text-[11px] font-bold hover:bg-indigo-100';
             addBankQuickBtn.textContent = '📚 記新字';
-            addBankQuickBtn.onclick = () => { if (typeof openVocabBankModal === 'function') openVocabBankModal('add', { category: '🇹🇭 泰語拍檔潮語' }); };
+            addBankQuickBtn.onclick = () => { if (typeof openVocabBankModal === 'function') openVocabBankModal('add', { category: vocabCat }); };
             btns.appendChild(audioBtn);
             btns.appendChild(zhBtn);
             btns.appendChild(addBankQuickBtn);
@@ -615,11 +737,15 @@ function renderChatMessages() {
 
             col.appendChild(bubble);
 
-            // Slang / Cultural Breakdown Cards
+            // Slang / Formal Vocab Breakdown Cards
             if (Array.isArray(m.slangs) && m.slangs.length) {
                 const slangBox = document.createElement('div');
-                slangBox.className = 'bg-sky-50/80 border border-sky-100 rounded-2xl p-3 space-y-2';
-                slangBox.innerHTML = `<div class="text-[10px] font-black uppercase tracking-wider text-sky-700">🔥 今句潮語／地道表達拆解</div>`;
+                slangBox.className = formal
+                    ? 'bg-indigo-50/70 border border-indigo-100 rounded-2xl p-3 space-y-2'
+                    : 'bg-sky-50/80 border border-sky-100 rounded-2xl p-3 space-y-2';
+                slangBox.innerHTML = formal
+                    ? `<div class="text-[10px] font-black uppercase tracking-wider text-indigo-700">🎓 今題 CU-TFL 正式高分詞彙／連接詞拆解</div>`
+                    : `<div class="text-[10px] font-black uppercase tracking-wider text-sky-700">🔥 今句潮語／地道表達拆解</div>`;
                 m.slangs.forEach(sl => {
                     const inSrs = typeof isWordInSrsStore === 'function' ? isWordInSrsStore(sl.th) : false;
                     const inBank = typeof hasVocabInBank === 'function' ? Boolean(hasVocabInBank(sl.th)) : false;
@@ -629,7 +755,7 @@ function renderChatMessages() {
                     infoDiv.className = 'min-w-0 flex-1';
                     infoDiv.innerHTML = `
                         <div><span class="thai-font font-black text-slate-900 text-sm">${esc(sl.th)}</span> <span class="text-slate-400 font-mono text-[11px]">${esc(sl.pron || '')}</span></div>
-                        <div class="text-slate-700 font-medium mt-0.5">${esc(sl.zh || '')}${sl.vibe ? ` <span class="text-sky-700">· ${esc(sl.vibe)}</span>` : ''}</div>`;
+                        <div class="text-slate-700 font-medium mt-0.5">${esc(sl.zh || '')}${sl.vibe ? ` <span class="${formal ? 'text-indigo-700' : 'text-sky-700'}">· ${esc(sl.vibe)}</span>` : ''}</div>`;
                     const actDiv = document.createElement('div');
                     actDiv.className = 'flex flex-wrap items-center justify-end gap-1 shrink-0';
                     const pBtn = document.createElement('button');
@@ -644,7 +770,7 @@ function renderChatMessages() {
                         ? 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-700'
                         : 'px-2 py-0.5 bg-amber-500 text-white rounded-lg text-[11px] font-bold hover:bg-amber-600';
                     sBtn.textContent = inSrs ? '✓ 已入 SRS' : '＋SRS';
-                    sBtn.onclick = () => saveWordToSharedSrs(sl.th, sl.zh, sl.pron, sBtn);
+                    sBtn.onclick = () => saveWordToSharedSrs(sl.th, sl.zh, sl.pron, sBtn, vocabCat);
                     const bBtn = document.createElement('button');
                     bBtn.type = 'button';
                     bBtn.disabled = inBank;
@@ -652,7 +778,7 @@ function renderChatMessages() {
                         ? 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-500'
                         : 'px-2 py-0.5 bg-indigo-600 text-white rounded-lg text-[11px] font-bold hover:bg-indigo-700';
                     bBtn.textContent = inBank ? '✓ 庫已有' : '＋生字庫';
-                    bBtn.onclick = () => saveWordToSharedVocabBank(sl.th, sl.zh, sl.pron, sl.vibe || '', bBtn);
+                    bBtn.onclick = () => saveWordToSharedVocabBank(sl.th, sl.zh, sl.pron, sl.vibe || '', bBtn, vocabCat);
                     actDiv.appendChild(pBtn);
                     actDiv.appendChild(sBtn);
                     actDiv.appendChild(bBtn);
@@ -730,15 +856,52 @@ async function sendBuddyMessage(event) {
     const sendBtn = document.getElementById('buddy-send-btn');
     if (sendBtn) sendBtn.disabled = true;
 
+    const formal = isFormalPersona(p);
     const slangInstructions = {
+        formal: 'Strictly formal, polite academic/official Thai as used by a Chulalongkorn University CU-TFL oral examiner. Use proper formal register (กระผม/ดิฉัน, คุณ/ท่าน, ครับ/ค่ะ, อย่างไรก็ตาม, นอกจากนี้, เนื่องจาก, ในมุมมองของคุณ, ยกตัวอย่างเช่น). NEVER use casual contractions (มั้ย, ป่ะ, จ้า, อะ, เนาะ) or internet slang.',
         light: 'Use natural, warm spoken Thai with everyday particles (นะ, เลย, มั้ย) and occasionally introduce 1 mild modern slang.',
         medium: 'Text like a real Bangkok local on LINE: use authentic colloquial Thai (มั้ย, ป่ะ, อะ, เลย, จ้า, เนาะ) and naturally weave in 1-2 current Thai slangs (e.g. จึ้ง, ใจฟู, ทำถึง, ฉ่ำ, ปัง, ฟีล, ช็อตฟีล, ติดแกรม) when fitting.',
         high: 'Text like a super trendy Bangkok local / Thai social media native on LINE: rich in authentic 2025-2026 Thai slangs, Gen-Z expressions, playful particles (เว่อร์, ฉ่ำ, จึ้ง, ตัวแม่, อ่อม, แกง, สู้ชีวิต, ช็อตฟีล, ทำถึง, นอยด์), memes, and Bangkok cultural references.'
     };
 
-    const recentHistory = buddyChats[p.id].slice(-12).map(m => `${m.role === 'assistant' ? p.name : 'Henry (Student)'}: ${m.th}`).join('\n');
+    const recentHistory = buddyChats[p.id].slice(-12).map(m => `${m.role === 'assistant' ? p.name : 'Henry (Candidate)'}: ${m.th}`).join('\n');
+    const userTurnCount = buddyChats[p.id].filter(m => m.role === 'user').length;
 
-    const prompt = `You are roleplaying an authentic native Thai person texting with Henry (a Hong Kong Cantonese speaker who wants to learn natural spoken Thai, Thai culture, latest Thai slangs/trends, and improve his Thai typing speed).
+    const prompt = formal
+        ? `You are simulating an official Chulalongkorn University Thai as a Foreign Language (CU-TFL) Oral Proficiency Interview examiner conducting a realistic formal Thai speaking/chat exam with Henry (a Hong Kong Cantonese speaker preparing for CU-TFL Advanced/Superior and Thailand business).
+
+Your Examiner Persona:
+- Name: ${p.name}
+- Role: ${p.role} (${p.age || ''})
+- Register & Tone: ${slangInstructions.formal}
+- Exam Focus: ${p.interests}
+- Extra Guidelines: ${p.customNote || ''}
+- Current candidate turn number: ${userTurnCount}
+
+Exam Progression Guideline:
+- Turn 1–2: Warm-up, background, personal/work description (Intermediate -> Advanced).
+- Turn 3–4: Concrete narration, comparison, or business/daily-life reasoning (Advanced).
+- Turn 5+: Abstract social/economic/technology/policy analysis, polite counter-argument probing, and synthesis (Advanced -> Superior).
+- If the candidate asks for an overall evaluation/score, provide a structured formal closing remark in Thai AND a thorough Cantonese assessment in user_polish.tip_zh.
+
+Conversation transcript so far:
+${recentHistory}
+
+Respond in PURE JSON (no markdown fences, no extra text) with this exact structure:
+{
+  "reply_th": "<2-4 sentences of authentic, dignified, polite formal CU-TFL examiner Thai: briefly acknowledge the candidate's point professionally, then ask ONE clear, progressive follow-up or probing question in formal Thai (zero slang, zero casual contractions like มั้ย/ป่ะ/จ้า).>",
+  "reply_zh": "<Accurate Traditional Chinese translation of reply_th>",
+  "slangs": [
+    {"th":"<formal Thai vocabulary word, academic phrase, or high-scoring discourse connector actually used in reply_th>","pron":"<romanization>","zh":"<concise Traditional Chinese/Cantonese meaning>","vibe":"<short CU-TFL formal usage tip in Cantonese>"}
+  ],
+  "user_polish": {
+    "natural_th": "<Rewrite what Henry just wrote into crisp, formal, high-scoring CU-TFL Advanced/Superior Thai (upgrade any overly casual words, fix grammar/tone marks, and add formal connectors where appropriate)>",
+    "tip_zh": "<2 concise Cantonese sentences: state an estimated CU-TFL band for this turn (e.g. 預估：Intermediate High / Advanced / Superior), point out any informal register slips, grammar or spelling issues, and give 1 concrete tip to score higher>"
+  },
+  "quick_replies": ["<1 concise formal CU-TFL Thai answer starter Henry can study/type next>", "<1 alternative formal CU-TFL Thai perspective starter>"]
+}
+Keep "slangs" to 1-3 high-value formal Thai terms/connectors actually present in reply_th.`
+        : `You are roleplaying an authentic native Thai person texting with Henry (a Hong Kong Cantonese speaker who wants to learn natural spoken Thai, Thai culture, latest Thai slangs/trends, and improve his Thai typing speed).
 
 Your Persona:
 - Name: ${p.name}
@@ -773,7 +936,7 @@ Keep "slangs" to 1-3 items actually present in reply_th.`;
             body: JSON.stringify({
                 model: 'deepseek-flash',
                 messages: [{ role: 'user', content: prompt }],
-                temperature: 0.78,
+                temperature: formal ? 0.45 : 0.78,
                 thinking: { type: 'disabled' }
             })
         });
@@ -793,7 +956,7 @@ Keep "slangs" to 1-3 items actually present in reply_th.`;
         }
         const aiMsg = {
             role: 'assistant',
-            th: obj.reply_th || 'โอเคเลยจ้า เล่าต่อสิ!',
+            th: obj.reply_th || (formal ? 'ขอบคุณสำหรับคำตอบครับ ขอเชิญอธิบายรายละเอียดเพิ่มเติมในประเด็นดังกล่าวด้วยครับ' : 'โอเคเลยจ้า เล่าต่อสิ!'),
             zh: obj.reply_zh || '',
             slangs: Array.isArray(obj.slangs) ? obj.slangs : [],
             quickReplies: Array.isArray(obj.quick_replies) ? obj.quick_replies : [],
@@ -827,10 +990,14 @@ function renderStarterTopics() {
     const wrap = document.getElementById('buddy-starter-topics');
     if (!wrap) return;
     wrap.innerHTML = '';
-    STARTER_TOPICS.forEach(t => {
+    const formal = isFormalPersona(getActivePersona());
+    const topics = formal ? CUTFL_STARTER_TOPICS : STARTER_TOPICS;
+    topics.forEach(t => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'whitespace-nowrap px-3 py-1.5 bg-white border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 rounded-full text-xs font-bold text-slate-700 transition';
+        btn.className = formal
+            ? 'whitespace-nowrap px-3 py-1.5 bg-indigo-50 border border-indigo-200 hover:border-indigo-400 hover:bg-indigo-100 rounded-full text-xs font-bold text-indigo-800 transition'
+            : 'whitespace-nowrap px-3 py-1.5 bg-white border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 rounded-full text-xs font-bold text-slate-700 transition';
         btn.textContent = t.label;
         btn.onclick = () => {
             const input = document.getElementById('buddy-input');
