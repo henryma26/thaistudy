@@ -8,6 +8,7 @@ const LS_VOCAB_GITHUB_SYNC = 'thai_vocab_github_sync_v1';
 
 let _vocabBankIndex = null;
 let _vocabBankBaseCount = 0;
+let _vocabBankBaseKeys = null;
 
 function normalizeThaiVocabKey(str) {
     return String(str || '')
@@ -94,12 +95,24 @@ function getUnsyncedVocabCount() {
     return getLocalAddedVocabList().filter(item => !item.syncedAt).length;
 }
 
+function snapshotBaseVocabKeys() {
+    _vocabBankBaseKeys = new Set();
+    if (typeof vocabularyDataList !== 'undefined' && Array.isArray(vocabularyDataList)) {
+        for (const item of vocabularyDataList) {
+            if (!item || !item.thai) continue;
+            const key = normalizeThaiVocabKey(item.thai);
+            if (key) _vocabBankBaseKeys.add(key);
+        }
+        _vocabBankBaseCount = vocabularyDataList.length;
+    }
+}
+
 function mergeLocalAddedIntoVocabBank() {
     if (typeof vocabularyDataList === 'undefined' || !Array.isArray(vocabularyDataList)) {
         return;
     }
-    if (_vocabBankBaseCount === 0) {
-        _vocabBankBaseCount = vocabularyDataList.length;
+    if (!_vocabBankBaseKeys) {
+        snapshotBaseVocabKeys();
     }
     const index = buildVocabBankIndex();
     const addedList = getLocalAddedVocabList();
@@ -108,14 +121,24 @@ function mergeLocalAddedIntoVocabBank() {
     for (const item of addedList) {
         const key = normalizeThaiVocabKey(item.thai);
         if (!key) continue;
-        if (index.has(key)) {
-            // Already present in base vocabulary.js (e.g. after GitHub sync & reload)
+
+        if (_vocabBankBaseKeys.has(key)) {
+            // Truly present in base/remote vocabulary.js
             if (!item.syncedAt) {
                 item.syncedAt = new Date().toISOString();
                 changed = true;
             }
             continue;
         }
+
+        // Self-heal: if previously falsely marked syncedAt while not actually in GitHub vocabulary.js, restore as pending!
+        if (item.syncedAt) {
+            item.syncedAt = null;
+            changed = true;
+        }
+
+        if (index.has(key)) continue;
+
         const entry = {
             thai: key,
             traditional: String(item.traditional || '').trim(),
@@ -608,21 +631,23 @@ function encodeUtf8Base64(text) {
 }
 
 async function ghApiFetch(url, token, options = {}) {
+    const headers = {
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.headers || {})
+    };
     const res = await fetch(url, {
+        cache: 'no-store',
         ...options,
-        headers: {
-            'Accept': 'application/vnd.github+json',
-            'Authorization': `Bearer ${token}`,
-            'X-GitHub-Api-Version': '2022-11-28',
-            ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-            ...(options.headers || {})
-        }
+        headers
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
         const msg = data.message || `HTTP ${res.status}`;
         if (res.status === 401) throw new Error('GitHub Token 無效或已過期，請重新檢查 Fine-grained Token。');
-        if (res.status === 403) throw new Error(`權限不足（${msg}），請確認 Token 具備該 repo 嘅 Contents: Read and write 權限。`);
+        if (res.status === 403) throw new Error(`權限不足或 API 限流（${msg}），請確認 Token 具備該 repo 嘅 Contents: Read and write 權限。`);
         if (res.status === 404) throw new Error(`搵唔到目標 repo 或分支（${msg}），請檢查 Owner / Repo / Branch 名稱。`);
         throw new Error(`GitHub API 錯誤 (${res.status})：${msg}`);
     }
@@ -643,6 +668,25 @@ function serializeVocabularyJs(entries) {
         return '    ' + JSON.stringify(obj);
     });
     return `const vocabularyDataList = [\n${lines.join(',\n')}\n];\n`;
+}
+
+function applyRemoteVocabEntries(remoteEntries) {
+    if (typeof vocabularyDataList === 'undefined' || !Array.isArray(vocabularyDataList)) return 0;
+    const prevKeys = new Set(vocabularyDataList.map(w => normalizeThaiVocabKey(w.thai)));
+    let newlyPulled = 0;
+
+    vocabularyDataList.length = 0;
+    for (const item of remoteEntries) {
+        if (!item || !item.thai) continue;
+        const key = normalizeThaiVocabKey(item.thai);
+        if (key && !prevKeys.has(key)) newlyPulled++;
+        vocabularyDataList.push(item);
+    }
+    snapshotBaseVocabKeys();
+    mergeLocalAddedIntoVocabBank();
+    refreshVocabBankUiBadges();
+    renderVocabBankModalList();
+    return newlyPulled;
 }
 
 async function syncVocabBankToGitHub() {
@@ -676,15 +720,10 @@ async function syncVocabBankToGitHub() {
     }
 
     const localList = getLocalAddedVocabList();
-    const pending = localList.filter(i => !i.syncedAt);
-    if (!pending.length) {
-        setStatus('✅ 目前所有新增生字已經同步過，無未同步項目！', 'success');
-        return;
-    }
 
     if (syncBtn) {
         syncBtn.disabled = true;
-        syncBtn.textContent = '⏳ 正在連線 GitHub 去重並同步…';
+        syncBtn.textContent = '⏳ 正在連線 GitHub 雙向查重並同步…';
     }
 
     const baseApi = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`;
@@ -705,7 +744,7 @@ async function syncVocabBankToGitHub() {
             throw new Error('喺 GitHub repo 根目錄搵唔到 vocabulary.js。');
         }
 
-        setStatus('⏳ 步驟 2/4：下載遠端 vocabulary.js 並進行嚴格去重檢查…');
+        setStatus('⏳ 步驟 2/4：下載遠端 vocabulary.js 並逐一比對所有本機新增字…');
         const vocabBlob = await ghApiFetch(`${baseApi}/git/blobs/${vocabNode.sha}`, cfg.token);
         const remoteVocabText = decodeBase64Utf8(vocabBlob.content);
         const startIdx = remoteVocabText.indexOf('[');
@@ -719,8 +758,8 @@ async function syncVocabBankToGitHub() {
         const toAppend = [];
         const skippedDups = [];
 
-        // Preserve chronological order (oldest pending first)
-        for (const item of [...pending].reverse()) {
+        // Check ALL local added words against remote GitHub (never blindly trust local syncedAt!)
+        for (const item of [...localList].reverse()) {
             const key = normalizeThaiVocabKey(item.thai);
             if (!key) continue;
             if (remoteKeySet.has(key)) {
@@ -742,11 +781,13 @@ async function syncVocabBankToGitHub() {
 
         const nowIso = new Date().toISOString();
         if (!toAppend.length) {
-            localList.forEach(item => { if (!item.syncedAt) item.syncedAt = nowIso; });
+            localList.forEach(item => { item.syncedAt = item.syncedAt || nowIso; });
             saveLocalAddedVocabList(localList);
-            refreshVocabBankUiBadges();
-            renderVocabBankModalList();
-            setStatus(`ℹ️ 遠端 GitHub 生字庫已經包含晒呢 ${skippedDups.length} 個字，已自動去重並標記為已同步，無需建立新 commit。`, 'warn');
+            const pulled = applyRemoteVocabEntries(remoteEntries);
+            setStatus(
+                `✅ <b>雙向檢查完成！</b> GitHub 遠端已經包含晒所有本機新增生字（共 <b>${remoteEntries.length.toLocaleString('en-US')}</b> 字${pulled > 0 ? `，並已即時拉取其他裝置新增嘅 <b>${pulled}</b> 個字` : ''}），無需建立新 commit。`,
+                'success'
+            );
             return;
         }
 
@@ -808,25 +849,24 @@ async function syncVocabBankToGitHub() {
             body: JSON.stringify({ sha: newCommit.sha, force: false })
         });
 
-        localList.forEach(item => { if (!item.syncedAt) item.syncedAt = nowIso; });
+        localList.forEach(item => { item.syncedAt = nowIso; });
         saveLocalAddedVocabList(localList);
-        refreshVocabBankUiBadges();
-        renderVocabBankModalList();
+        applyRemoteVocabEntries(mergedRemoteEntries);
 
         const commitUrl = `https://github.com/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/commit/${newCommit.sha}`;
         setStatus(
-            `✅ <b>同步成功！</b> 已新增 <b>${toAppend.length}</b> 個生字到 GitHub（總字庫達 <b>${mergedRemoteEntries.length.toLocaleString('en-US')}</b> 字${skippedDups.length ? `，另自動略過 ${skippedDups.length} 個重複字` : ''}）。<br>` +
+            `✅ <b>同步成功！</b> 已新增 <b>${toAppend.length}</b> 個生字到 GitHub（總字庫達 <b>${mergedRemoteEntries.length.toLocaleString('en-US')}</b> 字${skippedDups.length ? `，另自動略過 ${skippedDups.length} 個已存在字` : ''}）。<br>` +
             `已同步更新 <code>vocabulary.js</code>${csvNode ? ' 及 <code>20261201.csv</code>' : ''} · ` +
             `<a href="${commitUrl}" target="_blank" rel="noopener" class="underline font-bold">查看 Commit (${newCommit.sha.slice(0, 7)}) ↗</a>`,
             'success'
         );
-        showVocabBankToast(`☁️ 已同步 ${toAppend.length} 個新字到 GitHub！`, 'success');
+        showVocabBankToast(`☁️ 已同步 ${toAppend.length} 個新字到 GitHub（總字庫 ${mergedRemoteEntries.length.toLocaleString('en-US')} 字）！`, 'success');
     } catch (err) {
         setStatus(`❌ 同步失敗：${escapeVocabBankHtml(err.message || String(err))}`, 'error');
     } finally {
         if (syncBtn) {
             syncBtn.disabled = false;
-            syncBtn.textContent = '☁️ 立即去重並同步至 GitHub';
+            syncBtn.textContent = '☁️ 上傳待同步新字至 GitHub';
         }
     }
 }
@@ -842,24 +882,22 @@ async function pullLatestVocabFromGitHub(silent = false) {
 
     try {
         let remoteText = '';
-        // If user has a GitHub PAT saved, Git Data API has zero CDN cache delay!
-        if (cfg.token) {
-            try {
-                const baseApi = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`;
-                const refData = await ghApiFetch(`${baseApi}/git/ref/heads/${encodeURIComponent(cfg.branch)}`, cfg.token);
-                const commitData = await ghApiFetch(`${baseApi}/git/commits/${refData.object.sha}`, cfg.token);
-                const treeData = await ghApiFetch(`${baseApi}/git/trees/${commitData.tree.sha}`, cfg.token);
-                const vocabNode = (treeData.tree || []).find(n => n.path === 'vocabulary.js');
-                if (vocabNode) {
-                    const blob = await ghApiFetch(`${baseApi}/git/blobs/${vocabNode.sha}`, cfg.token);
-                    remoteText = decodeBase64Utf8(blob.content);
-                }
-            } catch (apiErr) {
-                console.warn('GitHub API pull fallback to raw:', apiErr.message);
+        // Prefer GitHub Git Data API (zero CDN delay; works with PAT or unauthenticated for public repos)
+        try {
+            const baseApi = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`;
+            const refData = await ghApiFetch(`${baseApi}/git/ref/heads/${encodeURIComponent(cfg.branch)}`, cfg.token || '');
+            const commitData = await ghApiFetch(`${baseApi}/git/commits/${refData.object.sha}`, cfg.token || '');
+            const treeData = await ghApiFetch(`${baseApi}/git/trees/${commitData.tree.sha}`, cfg.token || '');
+            const vocabNode = (treeData.tree || []).find(n => n.path === 'vocabulary.js');
+            if (vocabNode) {
+                const blob = await ghApiFetch(`${baseApi}/git/blobs/${vocabNode.sha}`, cfg.token || '');
+                remoteText = decodeBase64Utf8(blob.content);
             }
+        } catch (apiErr) {
+            console.warn('GitHub API pull fallback to raw:', apiErr.message);
         }
 
-        // Public repo fallback: raw.githubusercontent.com with cache-buster
+        // Fallback: raw.githubusercontent.com with cache-buster
         if (!remoteText) {
             const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/${encodeURIComponent(cfg.branch)}/vocabulary.js?t=${Date.now()}`;
             const res = await fetch(rawUrl, { cache: 'no-store' });
@@ -873,23 +911,7 @@ async function pullLatestVocabFromGitHub(silent = false) {
         const remoteEntries = JSON.parse(remoteText.slice(startIdx, endIdx + 1));
         if (!Array.isArray(remoteEntries) || !remoteEntries.length) return 0;
 
-        // Replace base entries with latest remote entries + re-merge any local unsynced words
-        const prevLen = vocabularyDataList.length;
-        const prevKeys = new Set(vocabularyDataList.map(w => normalizeThaiVocabKey(w.thai)));
-        let newlyPulled = 0;
-
-        vocabularyDataList.length = 0;
-        for (const item of remoteEntries) {
-            if (!item || !item.thai) continue;
-            const key = normalizeThaiVocabKey(item.thai);
-            if (key && !prevKeys.has(key)) newlyPulled++;
-            vocabularyDataList.push(item);
-        }
-        _vocabBankBaseCount = vocabularyDataList.length;
-
-        mergeLocalAddedIntoVocabBank();
-        refreshVocabBankUiBadges();
-        renderVocabBankModalList();
+        const newlyPulled = applyRemoteVocabEntries(remoteEntries);
 
         if (!silent) {
             if (newlyPulled > 0) {
@@ -897,7 +919,7 @@ async function pullLatestVocabFromGitHub(silent = false) {
             } else {
                 showVocabBankToast(`✅ 已經係 GitHub 最新版本（共 ${vocabularyDataList.length.toLocaleString('en-US')} 字）`, 'info');
             }
-        } else if (newlyPulled > 0 && vocabularyDataList.length > prevLen) {
+        } else if (newlyPulled > 0) {
             showVocabBankToast(`☁️ 已自動同步 GitHub 最新 ${newlyPulled} 個生字（共 ${vocabularyDataList.length.toLocaleString('en-US')} 字）`, 'success');
         }
         return newlyPulled;
