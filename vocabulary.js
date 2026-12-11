@@ -5376,5 +5376,8 @@ const vocabularyDataList = [
     {"thai":"ฟีล","traditional":"感覺、氛圍","pronunciation":"feel","category":"🇹🇭 泰語拍檔潮語","remark":"泰國後生好常用，直接借英文feel，講氣氛一流"},
     {"thai":"อะไรงี้ป่ะ","traditional":"係咪咁樣啊？之類？","pronunciation":"a-rai ngee bpa","category":"🇹🇭 泰語拍檔潮語","remark":"口語化確認，好似廣東話『係咪咁話』"},
     {"thai":"ดีเจ","traditional":"DJ","pronunciation":"","category":"✨ 自訂新字"},
-    {"thai":"โพแทสเซียม","traditional":"鉀","pronunciation":"","category":"✨ 自訂新字"}
+    {"thai":"โพแทสเซียม","traditional":"鉀","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"เสียชีวิต","traditional":"逝世, 死亡","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"ลักพาตัว","traditional":"綁架","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"สุราชุมชน","traditional":"社區酒","pronunciation":"","category":"✨ 自訂新字"}
 ];
