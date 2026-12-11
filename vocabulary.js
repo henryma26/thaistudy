@@ -5371,5 +5371,10 @@ const vocabularyDataList = [
     {"thai":"การเรียนภาษา","traditional":"kaan-rian phaa-sǎa","pronunciation":"","category":"💬 AI 對話新字"},
     {"thai":"การจำศัพท์","traditional":"kaan-jam sàp","pronunciation":"","category":"💬 AI 對話新字"},
     {"thai":"แยกกันเป็นคำ ๆ","traditional":"yâek-kan pen kam-kam","pronunciation":"","category":"💬 AI 對話新字"},
-    {"thai":"เกิดจาก","traditional":"kə̀ət-càak","pronunciation":"","category":"💬 AI 對話新字"}
+    {"thai":"เกิดจาก","traditional":"kə̀ət-càak","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"กระหึ่ม","traditional":"勁到震、澎湃","pronunciation":"gra-heum","category":"🇹🇭 泰語拍檔潮語","remark":"形容音響或氣氛好強勁，好適合講party"},
+    {"thai":"ฟีล","traditional":"感覺、氛圍","pronunciation":"feel","category":"🇹🇭 泰語拍檔潮語","remark":"泰國後生好常用，直接借英文feel，講氣氛一流"},
+    {"thai":"อะไรงี้ป่ะ","traditional":"係咪咁樣啊？之類？","pronunciation":"a-rai ngee bpa","category":"🇹🇭 泰語拍檔潮語","remark":"口語化確認，好似廣東話『係咪咁話』"},
+    {"thai":"ดีเจ","traditional":"DJ","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"โพแทสเซียม","traditional":"鉀","pronunciation":"","category":"✨ 自訂新字"}
 ];
