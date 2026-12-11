@@ -1,4 +1,4 @@
-標題,Remark,中文/英文意思
+﻿標題,Remark,中文/英文意思
 ตุลาคม,,october / 十月
 กันยายน,簡稱 ก.ย. 讀 gan ya yon,september / 九月
 สิงหาคม,簡稱 ส.ค. 讀 singha kom,august / 八月
@@ -1297,7 +1297,7 @@
 จดหมาย,,letter / 信件
 อีเมล,,email / 電郵
 โรงเรียน,,school / 學校
-มหาวิทยาลัย,"讀 maha vittiya lai. 簡寫係 ม. ",university / 大學
+มหาวิทยาลัย,讀 maha vittiya lai. 簡寫係 ม. ,university / 大學
 คุณครู,比較貼近基礎教育階段，感覺溫和、親切。,teacher / 老師
 นักศึกษา,,"undergraduate student / 大學生, 大專生"
 ห้องสมุด,,library / 圖書館
@@ -4479,7 +4479,7 @@
 ซะตั้งแต่ตอนนี้,,"from now on… / 索性趁而家…, 乾脆而家就…"
 ขึ้นบ้านใหม่,,moving into new house / 新屋入伙
 กรุงเทพฯ,"全寫係 กรุงเทพมหานคร, 讀 gruntap mahanakone. 簡寫係 กทม",bangkok / 曼谷
-"ในอนาคต ",,"in the future / 在將來, 未來"
+ในอนาคต ,,"in the future / 在將來, 未來"
 ที่แบบ,,"who is like.., which is like.. / 即係好似…, 即係咁呢…"
 ยิ่งขึ้น,,"even more, increasingly / 更加"
 รับทราบ,,acknowledge / 知悉
@@ -4513,7 +4513,7 @@
 มีแต่,,only have / 只有
 ยักษ์,,giant / 巨人
 กรุ๊ป,,group / 集團
-"เหมือง ",,mine / 礦
+เหมือง ,,mine / 礦
 ลำปาง,距離清邁（Chiang Mai）東南部大約 1.5 小時車程。,lampang / 南邦
 รับมือ,,cope with / 應付
 เฝ้าระวัง,,monitoring / 監控
@@ -4618,7 +4618,7 @@
 ป้องกัน,,"prevent, protect / 防範, 保護, 預防"
 สำหรับ,,for… / 專供…使用
 สำหรับ,,used for… / 用黎…
-อัฟกัน,"全寫係 อัฟกานิสถาน ",afghan / 阿富汗人
+อัฟกัน,全寫係 อัฟกานิสถาน ,afghan / 阿富汗人
 ตาลีบัน,,taliban / 塔利班
 ยึด,,seize / 霸佔
 อำนาจ,讀 岩nart,"power, authority / 權力"
@@ -4674,7 +4674,7 @@
 ร้องเพลง,書面語版係 ขับร้อง,sing / 唱歌
 แสงส่อง,,light shining / 光照
 แสง,,light / 光
-"เมตร ",,meter / 米
+เมตร ,,meter / 米
 การนำทาง,,navigation / 導航
 สื่อสาร,較為正式書面. 不限於說話,"communicate / 溝通, 傳訊"
 มุมมอง,,"perspective, point of view / 觀念, 觀點"
@@ -4710,7 +4710,7 @@
 เชื่อมโยง,,"linkage / 連結, 關聯"
 เยาวชน,書面語,youth / 青年
 อาเซียน,,asean / 東盟
-"ผู้ก่อเหตุ ",,perpetrator / 犯案者
+ผู้ก่อเหตุ ,,perpetrator / 犯案者
 อาชญากรรม,讀 art ya garm,"crime / 罪行, 刑事"
 ยุทธศาสตร์,讀 yut ta sart,strategy / 策略
 แมคโดนัลด์,,mcdonald’s / 麥當勞
@@ -4772,7 +4772,7 @@
 รูปปั้น,,"statue / 石像, 雕像"
 เขย่า,,"shake / 震動, 搖動"
 ภูมิภาค,,area / 地區
-"คันโต ",,kanto / 關東
+คันโต ,,kanto / 關東
 เจ็บ,通常形容皮外傷,hurt / 傷
 เช้ามืด,,morning hours / 黎明時分
 อุตุนิยมวิทยา,,meteorology / 氣象學
@@ -4879,7 +4879,7 @@
 คูปองลด,,discount coupon / 減價劵
 หนิไป,,go away / 離去
 เรือบรรทุก,讀 rue bun took,cargo ship / 貨船
-"ซาอุฯ ","全寫係 ซาอุดีอาระเบีย ",saudi arabia / 沙地阿拉伯
+ซาอุฯ ,全寫係 ซาอุดีอาระเบีย ,saudi arabia / 沙地阿拉伯
 ระเบิด,,"blast, explosion / 爆炸"
 ปริศนา,,"mystery / 神秘, 謎團"
 ใกล้เคียง,,"nearby / 接近, 相近"
@@ -4894,7 +4894,7 @@
 เม็ดเงิน,"新聞專用, 形容大額資金, 預算","money / 資金, 款項"
 คำแรก,,first word / 第一個字
 วอล์กกิ้งสตรีท,,walking street / 步行街
-"เปลือยกาย ",,"naked / 裸體, 赤裸"
+เปลือยกาย ,,"naked / 裸體, 赤裸"
 เชื้อเชิญ,,invite / 邀請
 กำจัด,,"eliminate / 消除, 消滅"
 มอนสเตอร์,,monster / 怪獸
@@ -5074,11 +5074,11 @@
 ไว้เจอกัน,,"meet again later / 留待下次見, 留返遲d見"
 คุยกัน,,chat each other / 一齊傾
 สละเวลา,,sacrifice time / 犧牲時間
-"หายเหงา ",,keep me from lonely / 不再寂寞
+หายเหงา ,,keep me from lonely / 不再寂寞
 ซัพพอร์ต,,support / 支持
-"เสียงกรี๊ด ",,scream / 尖叫聲
+เสียงกรี๊ด ,,scream / 尖叫聲
 ทำป้าย,例如 fans 整燈牌俾偶像睇,create signal board / 整牌
-"ทนร้อน ",,undergo hot / 忍受熱
+ทนร้อน ,,undergo hot / 忍受熱
 เกิดชาตินี้,,in this lifetime / 身處今生
 แจงชัด,,explain clearly / 解釋清楚
 ฟิวแฟน,用 ฟิลแฟน 都得,girlfriend feeling / 女朋友感覺
@@ -5134,8 +5134,8 @@
 ผู้พัฒนาซอฟต์แวร์,,software developer / 軟體開發人員
 ข้อบกพร่อง,,"defect, flaw / 瑕疵, 缺陷"
 แพตช์,,"patch / 套件, 更新包"
-"ฟินแลนด์ ",,finland / 芬蘭
-"เอดินบะระ ",蘇格蘭首都,edinburgh / 愛丁堡
+ฟินแลนด์ ,,finland / 芬蘭
+เอดินบะระ ,蘇格蘭首都,edinburgh / 愛丁堡
 ทรัพยากรดิบ,讀 sa pa ya gon dip,raw resource / 天然資源
 ถังไม้,,wooden barrel / 木桶
 สมควร,讀 som kwon,"appropriate / 適合, 適當"
@@ -5210,9 +5210,9 @@
 พันล้าน,,billion / 十億
 ดอลลาร์สหรัฐ,,"US dollar / 美元, 美金"
 ราว,同 ประมาณ 意思相同但較為正式,about / 大約
-"ต่างระบุด้วย ",,also specify / 都指出
+ต่างระบุด้วย ,,also specify / 都指出
 ความเชื่อมั่น,,"certain / 確信, 肯定"
-"เทรดเดอร์ ",,trader / 交易員
+เทรดเดอร์ ,,trader / 交易員
 ข้อจำกัด,讀 call 嶄 gut,limitation / 限制
 การเข้าถึง,,access / 接入
 อย่างเข้มงวด,讀 yang cam 柯屈,"strictly / 嚴厲地, 嚴謹地"
@@ -5224,7 +5224,7 @@
 มาโดยตลอด,,"all along / 一路以來, 一直都"
 น่าตื่นตา,讀 na deun da,spectaculer / 令人眼前一亮
 ผู้สร้างภาพยนตร์ฮอลลีวูด,口語化 d 既話可以用 ผู้สร้างหนัง,hollywood film maker / 荷里活電影製作人
-"เดอะ ",借用英文 the,the / 那個
+เดอะ ,借用英文 the,the / 那個
 อินเทอร์วิว,借用英文 interview,interview / 面試
 ลอบสังหาร,讀 lob sang 閒,assassination / 暗殺
 สตูดิโอ,讀 sadu dior,studio / 工作室
@@ -5260,7 +5260,7 @@
 ฝ่ายซ้าย,讀 塊陡,leftist / 左派
 ที่ผ่านมา ,,which passed by / 剛過去的
 ฟิวเจอร์,借用英文字 future,future / 未來
-"ไบรท์ ",借用英文字 bright,bright / 明亮
+ไบรท์ ,借用英文字 bright,bright / 明亮
 อาการคัน,,itching / 搔癢
 คนที่เท่าไหร่ ,,which person / 第幾個人
 รถไฟด่วน,,express train / 特快列車
@@ -5377,18 +5377,18 @@
 ลิงชิมแปนซี,,chimpanzee / 黑猩猩
 เจ้าบ่าว,讀 嘲爆,bridegroom / 新郎
 เจ้าสาว,讀 嘲sau,bride / 新娘
-"งี้ ",讀 nge. 係 อย่างนี้ 嘅口語縮寫,like this / 咁樣
+งี้ ,讀 nge. 係 อย่างนี้ 嘅口語縮寫,like this / 咁樣
 เรื่อง,"用黎做電影, 劇, 文件, 書 等等既量詞","unit classifier / 部, 張"
 ตั้ง,通常會配埋 เป็น. 更正式既用詞係 แต่งตั้ง (appoint),"designate, name / 任命, 委任"
 กลับมา,,come back / 返黎
 บทบาท,讀 bot拔,role / 角色
-"ผู้ผลิตชิป ",,"chip producer, chip manufacturer / 晶片生產者"
+ผู้ผลิตชิป ,,"chip producer, chip manufacturer / 晶片生產者"
 ถูกบีบ,,"pressured, forced / 被逼"
 ชาวนา,主要 farm稻田. 種稻米嘅農民（稻農）,farmer / 農夫
 ไต่สวน,正式、法律／官方程序,"investigate / 審訊, 聆訊, 盤問"
 ขึ้นสู่,,"ascend to / 去到, 上到"
 ศาลฎีกา,讀 散dee架,supreme court / 最高法院
-"เผยแพร่ ",讀 pay prae,publish / 公開發佈
+เผยแพร่ ,讀 pay prae,publish / 公開發佈
 คำเบิกความ,讀 calm北kwum,"testimony / 證供, 證詞"
 เพิกถอน,,revoke / 撤銷
 ขายหมู,,selling pork / 賣豬肉
@@ -5401,7 +5401,7 @@
 ท่องหนังสือ,,recite from memory / 背書
 โรงกลั่นน้ำมัน,,oil refinery / 煉油廠
 บางจาก,,bangchak / 泰國石油公司名
-"พระโขนง ",泰國首都曼谷轄下的50個區之一,phra khanong / 拍崑崙
+พระโขนง ,泰國首都曼谷轄下的50個區之一,phra khanong / 拍崑崙
 ย่าน,"有明確界線劃分, 亦通常會代表某些功能/特色. บริเวณ 都有明確劃分界線但多數只係講某一個範圍, 或某一個特定空間",district / 區域
 ดวง,讀 duang,"destiny, fortune / 命運, 命水, 運程"
 ลงทะเบียนเพื่อเข้าพัก,"書面語太長, 平時泰國人係直接講 เช็คอิน",check in / 登記入住
@@ -5467,12 +5467,12 @@
 ปังมาก,形容事物非常成功、有氣勢，泰國後生仔女常用嚟讚嘢好正,好掂/爆紅
 ฟีลแบบ,口語化咁講「個feel就係」，好自然嘅LINE用語,感覺就係/氛圍好似
 เนาะ,親切嘅語氣詞，好似廣東話嘅「啦係咪先」，帶啲撒嬌同認同感,係咪先/囉
-นักภาษาศาสตร์,,nák phaa-sǎa-sàat
-ชี้ว่า,,chíi wâa
-การเรียนภาษา,,kaan-rian phaa-sǎa
-การจำศัพท์,,kaan-jam sàp
-แยกกันเป็นคำ ๆ,,yâek-kan pen kam-kam
-เกิดจาก,,kə̀ət-càak
+นักภาษาศาสตร์,讀 nák phaa-sǎa-sàat,語言學家
+ชี้ว่า,讀 chíi wâa,指出
+การเรียนภาษา,讀 kaan-rian phaa-sǎa,學習語言
+การจำศัพท์,讀 kaan-jam sàp,記生字、背單字
+แยกกันเป็นคำ ๆ,讀 yâek-kan pen kam-kam,逐個字分開（記憶／拆解）
+เกิดจาก,讀 kə̀ət-càak,源於、由……引起
 กระหึ่ม,形容音響或氣氛好強勁，好適合講party,勁到震、澎湃
 ฟีล,泰國後生好常用，直接借英文feel，講氣氛一流,感覺、氛圍
 อะไรงี้ป่ะ,口語化確認，好似廣東話『係咪咁話』,係咪咁樣啊？之類？
