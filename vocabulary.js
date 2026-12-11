@@ -5379,5 +5379,9 @@ const vocabularyDataList = [
     {"thai":"โพแทสเซียม","traditional":"鉀","pronunciation":"","category":"✨ 自訂新字"},
     {"thai":"เสียชีวิต","traditional":"逝世, 死亡","pronunciation":"","category":"✨ 自訂新字"},
     {"thai":"ลักพาตัว","traditional":"綁架","pronunciation":"","category":"✨ 自訂新字"},
-    {"thai":"สุราชุมชน","traditional":"社區酒","pronunciation":"","category":"✨ 自訂新字"}
+    {"thai":"สุราชุมชน","traditional":"社區酒","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"คะแนนน้อยสุด","traditional":"得分最低","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ไว้วางใจ","traditional":"信任；信賴","pronunciation":"wái waang jai","category":"📰 新聞新字"},
+    {"thai":"ญัตติ","traditional":"動議；提案","pronunciation":"yát-dtì","category":"📰 新聞新字"},
+    {"thai":"ปรับปรุงแล้ว","traditional":"已更新","pronunciation":"","category":"📰 新聞新字"}
 ];
