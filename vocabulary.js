@@ -5383,5 +5383,7 @@ const vocabularyDataList = [
     {"thai":"คะแนนน้อยสุด","traditional":"得分最低","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"ไว้วางใจ","traditional":"信任；信賴","pronunciation":"wái waang jai","category":"📰 新聞新字"},
     {"thai":"ญัตติ","traditional":"動議；提案","pronunciation":"yát-dtì","category":"📰 新聞新字"},
-    {"thai":"ปรับปรุงแล้ว","traditional":"已更新","pronunciation":"","category":"📰 新聞新字"}
+    {"thai":"ปรับปรุงแล้ว","traditional":"已更新","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"เพื่อให้","traditional":"為了使、以便","pronunciation":"peua hai","category":"🎓 CU-TFL 正式詞彙","remark":"正式目的連接詞，常用於學術或商務語境，展現邏輯層次"},
+    {"thai":"ยกตัวอย่างประกอบ","traditional":"舉例說明","pronunciation":"yok tuua yaang bpra gop","category":"🎓 CU-TFL 正式詞彙","remark":"口試高分要求：論點需附例證，此短語展現答辯結構完整性"}
 ];
