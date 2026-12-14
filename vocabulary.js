@@ -5434,5 +5434,19 @@ const vocabularyDataList = [
     {"thai":"เช่น","english":"such as; for example","traditional":"例如、如同；做舉例標記","pronunciation":"chên","category":"💬 AI 對話新字"},
     {"thai":"ข้อสงสัย","english":"doubt; question","traditional":"疑問","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"กล่าว","english":"to say; state","traditional":"說","pronunciation":"","category":"📰 新聞新字"},
-    {"thai":"ไปยัง","english":"go to; toward","traditional":"前往","pronunciation":"","category":"📰 新聞新字","remark":"較正式, 平時直接用 ไป 就得"}
+    {"thai":"ไปยัง","english":"go to; toward","traditional":"前往","pronunciation":"","category":"📰 新聞新字","remark":"較正式, 平時直接用 ไป 就得"},
+    {"thai":"ปักกิ่ง","english":"Beijing","traditional":"北京","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"รุ่น","english":"model","traditional":"型號","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"โบอิ้ง","english":"Boeing","traditional":"波音","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ขึ้นบิน","english":"take off","traditional":"起飛","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"เวลาท้องถิ่น","english":"local time","traditional":"當地時間","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"เล็กน้อย","english":"a little; slightly","traditional":"少許","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ที่จะ","english":"about to; will","traditional":"將要","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"น่านฟ้า","english":"airspace","traditional":"領空","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"การติดต่อ","english":"contact; communication","traditional":"聯絡","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ทางวิทยุ","english":"by radio","traditional":"無線電","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ครั้งสุดท้าย","english":"last time","traditional":"最後一次","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ในการ","english":"in; in the matter of","traditional":"在於","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"หน่วย","english":"unit","traditional":"單位","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ทางอากาศ","english":"by air; aerial","traditional":"空中","pronunciation":"","category":"📰 新聞新字"}
 ];
