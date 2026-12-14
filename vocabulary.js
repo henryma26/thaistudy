@@ -5390,5 +5390,9 @@ const vocabularyDataList = [
     {"thai":"ค่าฝุ่น","traditional":"塵量","pronunciation":"","category":"✨ 自訂新字"},
     {"thai":"ใบรับรอง","traditional":"證書","pronunciation":"certificate","category":"✨ 自訂新字"},
     {"thai":"ชุดนึง","traditional":"一套","pronunciation":"unit classifier","category":"✨ 自訂新字","remark":"用係歌單既單位用詞"},
-    {"thai":"ผสม","traditional":"混合, 溝埋","pronunciation":"blend","category":"✨ 自訂新字"}
+    {"thai":"ผสม","traditional":"混合, 溝埋","pronunciation":"blend","category":"✨ 自訂新字"},
+    {"thai":"ใช่แล้ว","traditional":"無錯, 就係咁","pronunciation":"yes that's it","category":"✨ 自訂新字","remark":"除左答\"係\"之外, 仲有確認人地想法既意思"},
+    {"thai":"ร้องด้วยกัน","traditional":"合唱","pronunciation":"sing together","category":"🇹🇭 泰語拍檔潮語"},
+    {"thai":"เนื้อเพลง","traditional":"歌詞","pronunciation":"lyrics","category":"🇹🇭 泰語拍檔潮語"},
+    {"thai":"ฝ่ายค้าน","traditional":"反對派","pronunciation":"opposition party","category":"🇹🇭 泰語拍檔潮語"}
 ];
