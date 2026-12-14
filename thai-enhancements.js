@@ -86,10 +86,12 @@ function openWordPopover(word, anchorEl, contextSentence, overrideMeaning) {
     const bankBtn = document.getElementById('pop-word-bank-btn');
 
     const bestMeaning = overrideMeaning || (info && info.traditional) || '';
+    const englishMeaning = (info && info.english) ? info.english : '';
     if (bestMeaning) {
-        meaningEl.textContent = overrideMeaning && info && info.traditional && info.traditional !== overrideMeaning
+        const displayZh = overrideMeaning && info && info.traditional && info.traditional !== overrideMeaning
             ? `${overrideMeaning}（詞庫：${info.traditional}）`
             : bestMeaning;
+        meaningEl.innerHTML = `${escHtml(displayZh)}${englishMeaning ? `<div class="text-xs font-medium text-slate-500 mt-0.5">${escHtml(englishMeaning)}</div>` : ''}`;
         meaningEl.className = 'text-sm font-bold text-slate-700 mt-1';
         if (aiBtn) aiBtn.textContent = '🤖 AI 例句與用法';
     } else {
@@ -151,9 +153,11 @@ function addPopoverWordToSrs() {
     if (!currentPopoverWord || typeof srsAddWord !== 'function') return;
     const info = typeof lookupWordInfo === 'function' ? lookupWordInfo(currentPopoverWord) : null;
     const meaningText = window._lastPopoverAiMeaning || (info && info.traditional) || '';
+    const englishText = (info && info.english) || '';
     const pronText = window._lastPopoverAiPron || (info && info.pronunciation) || '';
     srsAddWord(currentPopoverWord, {
         meaning: meaningText,
+        english: englishText,
         pron: pronText,
         category: '📖 閱讀點查'
     });
@@ -169,12 +173,14 @@ function addPopoverWordToVocabBank() {
     if (!currentPopoverWord || typeof addWordToVocabBank !== 'function') return;
     const info = typeof lookupWordInfo === 'function' ? lookupWordInfo(currentPopoverWord) : null;
     const meaningText = window._lastPopoverAiMeaning || (info && info.traditional) || '';
+    const englishText = (info && info.english) || '';
     const pronText = window._lastPopoverAiPron || (info && info.pronunciation) || '';
     const remarkText = window._lastPopoverAiNote || (info && info.remark) || '';
     const inNews = !document.getElementById('news')?.classList.contains('hidden');
     const res = addWordToVocabBank({
         thai: currentPopoverWord,
         traditional: meaningText,
+        english: englishText,
         pronunciation: pronText,
         remark: remarkText,
         category: inNews ? '📰 新聞新字' : '✨ 自訂新字'

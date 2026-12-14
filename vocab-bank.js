@@ -129,7 +129,8 @@ function snapshotBaseVocabKeys() {
 }
 
 function entriesMatchVocabFields(a, b) {
-    return String(a.traditional || '').trim() === String(b.traditional || '').trim()
+    return String(a.english || '').trim() === String(b.english || '').trim()
+        && String(a.traditional || '').trim() === String(b.traditional || '').trim()
         && String(a.pronunciation || '').trim() === String(b.pronunciation || '').trim()
         && String(a.category || '').trim() === String(b.category || '').trim()
         && String(a.remark || '').trim() === String(b.remark || '').trim();
@@ -156,6 +157,7 @@ function applyLocalEditsToVocabBank(index) {
             ed.syncedAt = null;
             changed = true;
         }
+        target.english = String(ed.english || '').trim();
         target.traditional = String(ed.traditional || '').trim();
         target.pronunciation = String(ed.pronunciation || '').trim();
         target.category = String(ed.category || target.category || '生字庫').trim();
@@ -202,6 +204,7 @@ function mergeLocalAddedIntoVocabBank() {
 
         const entry = {
             thai: key,
+            english: String(item.english || '').trim(),
             traditional: String(item.traditional || '').trim(),
             pronunciation: String(item.pronunciation || '').trim(),
             category: String(item.category || '✨ 自訂新字').trim() || '✨ 自訂新字'
@@ -337,11 +340,12 @@ function addWordToVocabBank(rawEntry, options = {}) {
         return { status: 'missing_meaning' };
     }
 
+    const english = String(rawEntry.english || rawEntry.en || '').trim();
     const pronunciation = String(rawEntry.pronunciation || rawEntry.pron || '').trim();
     const category = String(rawEntry.category || '✨ 自訂新字').trim() || '✨ 自訂新字';
     const remark = String(rawEntry.remark || rawEntry.note || '').trim();
 
-    const bankEntry = { thai, traditional, pronunciation, category };
+    const bankEntry = { thai, english, traditional, pronunciation, category };
     if (remark) bankEntry.remark = remark;
 
     const localRecord = {
@@ -366,7 +370,7 @@ function addWordToVocabBank(rawEntry, options = {}) {
 
     const total = typeof vocabularyDataList !== 'undefined' ? vocabularyDataList.length : localList.length;
     if (!options.silent) {
-        showVocabBankToast(`✅ 已加入生字庫：「${thai}」＝ ${traditional}（目前共 ${total.toLocaleString('en-US')} 字）`, 'success');
+        showVocabBankToast(`✅ 已加入生字庫：「${thai}」＝ ${english ? `${english} / ` : ''}${traditional}（目前共 ${total.toLocaleString('en-US')} 字）`, 'success');
     }
     return { status: 'added', item: bankEntry };
 }
@@ -417,11 +421,15 @@ function updateWordInVocabBank(rawEntry, options = {}) {
         showVocabBankToast('⚠️ 中文意思唔可以留空。', 'warn');
         return { status: 'missing_meaning' };
     }
+    const english = rawEntry.english !== undefined || rawEntry.en !== undefined
+        ? String(rawEntry.english || rawEntry.en || '').trim()
+        : String(existing.english || '').trim();
     const pronunciation = String(rawEntry.pronunciation || rawEntry.pron || '').trim();
     const category = String(rawEntry.category || existing.category || '生字庫').trim() || existing.category || '生字庫';
     const remark = String(rawEntry.remark || rawEntry.note || '').trim();
 
     // Update live entry in vocabularyDataList
+    existing.english = english;
     existing.traditional = traditional;
     existing.pronunciation = pronunciation;
     existing.category = category;
@@ -432,6 +440,7 @@ function updateWordInVocabBank(rawEntry, options = {}) {
     const addedList = getLocalAddedVocabList();
     const unsyncedNew = addedList.find(i => !i.syncedAt && normalizeThaiVocabKey(i.thai) === thai);
     if (unsyncedNew) {
+        unsyncedNew.english = english;
         unsyncedNew.traditional = traditional;
         unsyncedNew.pronunciation = pronunciation;
         unsyncedNew.category = category;
@@ -443,6 +452,7 @@ function updateWordInVocabBank(rawEntry, options = {}) {
         const edits = getLocalEditedVocabList().filter(e => normalizeThaiVocabKey(e.thai) !== thai);
         const editRec = {
             thai,
+            english,
             traditional,
             pronunciation,
             category,
@@ -459,12 +469,14 @@ function updateWordInVocabBank(rawEntry, options = {}) {
         const srs = JSON.parse(localStorage.getItem('thai_srs') || '{}');
         if (srs && srs[thai]) {
             srs[thai].meaning = traditional;
+            srs[thai].english = english;
             srs[thai].pron = pronunciation;
             srs[thai].category = category;
             localStorage.setItem('thai_srs', JSON.stringify(srs));
         }
         const custom = JSON.parse(localStorage.getItem('thai_custom_vocab') || '{}');
         if (custom && custom[thai]) {
+            custom[thai].english = english;
             custom[thai].traditional = traditional;
             custom[thai].pronunciation = pronunciation;
             custom[thai].category = category;
@@ -743,6 +755,15 @@ function csvEscapeCell(value) {
     return str;
 }
 
+function formatCsvMeaningCell(item) {
+    const en = String(item && item.english || '').trim();
+    const zh = String(item && item.traditional || '').trim();
+    if (en && zh && en.toLowerCase() !== zh.toLowerCase()) {
+        return `${en} / ${zh}`;
+    }
+    return zh || en;
+}
+
 function buildCsvRowsFromEntries(entries) {
     return entries.map(item => {
         const remarkText = item.remark
@@ -751,7 +772,7 @@ function buildCsvRowsFromEntries(entries) {
         return [
             csvEscapeCell(item.thai || ''),
             csvEscapeCell(remarkText),
-            csvEscapeCell(item.traditional || '')
+            csvEscapeCell(formatCsvMeaningCell(item))
         ].join(',');
     });
 }
@@ -781,7 +802,7 @@ function exportVocabBankCsv(onlyNew = false) {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 
-    showVocabBankToast(`📥 已匯出 ${entries.length.toLocaleString('en-US')} 個生字（CSV）`, 'success');
+    showVocabBankToast(`📥 已匯出 ${entries.length.toLocaleString('en-US')} 個生字（含中英對照 CSV）`, 'success');
 }
 
 // =========================================================================
@@ -836,6 +857,7 @@ function serializeVocabularyJs(entries) {
     const lines = entries.map(e => {
         const obj = {
             thai: e.thai || '',
+            english: e.english || '',
             traditional: e.traditional || '',
             pronunciation: e.pronunciation || '',
             category: e.category || '生字庫'
@@ -918,7 +940,8 @@ async function syncVocabBankToGitHub() {
 
         const treeData = await ghApiFetch(`${baseApi}/git/trees/${baseTreeSha}`, cfg.token);
         const vocabNode = (treeData.tree || []).find(n => n.path === 'vocabulary.js');
-        const csvNode = (treeData.tree || []).find(n => n.path === '20261211.csv')
+        const csvNode = (treeData.tree || []).find(n => n.path === '20261214.csv')
+            || (treeData.tree || []).find(n => n.path === '20261211.csv')
             || (treeData.tree || []).find(n => n.path === '20261201.csv');
         if (!vocabNode) {
             throw new Error('喺 GitHub repo 根目錄搵唔到 vocabulary.js。');
@@ -949,6 +972,7 @@ async function syncVocabBankToGitHub() {
             const target = remoteMap.get(key);
             if (!target) continue;
             if (!entriesMatchVocabFields(target, ed)) {
+                target.english = String(ed.english || '').trim();
                 target.traditional = String(ed.traditional || '').trim();
                 target.pronunciation = String(ed.pronunciation || '').trim();
                 target.category = String(ed.category || target.category || '生字庫').trim();
@@ -970,6 +994,7 @@ async function syncVocabBankToGitHub() {
             } else {
                 const cleanEntry = {
                     thai: key,
+                    english: String(item.english || '').trim(),
                     traditional: String(item.traditional || '').trim(),
                     pronunciation: String(item.pronunciation || '').trim(),
                     category: String(item.category || '✨ 自訂新字').trim() || '✨ 自訂新字'
@@ -1232,11 +1257,15 @@ function ensureVocabBankModal() {
                             <input id="vb-add-zh" type="text" placeholder="例：大佬、狠角色" class="w-full p-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400">
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">羅馬拼音（可選）</label>
-                            <input id="vb-add-pron" type="text" placeholder="例：dtua dteung" class="w-full p-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400">
+                            <label class="block text-xs font-bold text-slate-600 mb-1">英文意思 English（可選）</label>
+                            <input id="vb-add-en" type="text" placeholder="例：heavy hitter, boss" class="w-full p-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400">
                         </div>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">羅馬拼音（可選）</label>
+                            <input id="vb-add-pron" type="text" placeholder="例：dtua dteung" class="w-full p-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-600 mb-1">詞彙類別</label>
                             <select id="vb-add-cat" class="w-full p-2.5 border rounded-xl text-sm bg-white outline-none focus:ring-2 focus:ring-indigo-400">
@@ -1250,10 +1279,10 @@ function ensureVocabBankModal() {
                                 <option value="生字庫">生字庫</option>
                             </select>
                         </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">個人筆記 / 用法 Remark（可選）</label>
-                            <input id="vb-add-remark" type="text" placeholder="例：口語常用，形容好勁嘅人" class="w-full p-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400">
-                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">個人筆記 / 用法 Remark（可選）</label>
+                        <input id="vb-add-remark" type="text" placeholder="例：口語常用，形容好勁嘅人" class="w-full p-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400">
                     </div>
                     <div class="flex flex-wrap gap-2 pt-2">
                         <button type="button" id="vb-add-bank-btn" onclick="submitManualVocabBankAdd()" class="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-black transition">＋ 加入生字庫（自動查重）</button>
@@ -1264,13 +1293,13 @@ function ensureVocabBankModal() {
                 <!-- Tab 2: Search All Vocab + Pending Additions/Edits + Cloud Synced List & CSV Export -->
                 <div id="vb-panel-list" class="hidden space-y-4">
                     <div class="bg-indigo-50/60 border border-indigo-200 rounded-2xl p-3.5 space-y-2">
-                        <label class="block text-xs font-black text-indigo-900">🔍 搜尋總生字庫並修改任何字（中文／泰文／拼音）</label>
-                        <input id="vb-search-edit" type="text" oninput="renderVocabBankSearchResults()" placeholder="輸入泰文、中文或拼音（例：ชี้ว่า、語言、nák…）即搵即按 ✏️ 修改" class="w-full p-2.5 bg-white border border-indigo-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400">
+                        <label class="block text-xs font-black text-indigo-900">🔍 搜尋總生字庫並修改任何字（中文／英文／泰文／拼音）</label>
+                        <input id="vb-search-edit" type="text" oninput="renderVocabBankSearchResults()" placeholder="輸入泰文、中文、英文或拼音（例：ชี้ว่า、語言、trust、nák…）即搵即按 ✏️ 修改" class="w-full p-2.5 bg-white border border-indigo-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400">
                         <div id="vb-search-results" class="hidden space-y-1.5 max-h-56 overflow-y-auto pt-1"></div>
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border rounded-2xl p-3.5">
-                        <div class="text-xs text-slate-600">撳任何生字旁邊嘅 <b>✏️</b> 即可修改中文意思、拼音或筆記</div>
+                        <div class="text-xs text-slate-600">撳任何生字旁邊嘅 <b>✏️</b> 即可修改中英文意思、拼音或筆記；匯出 CSV 會自動包含「英文 / 中文」對照</div>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" id="vb-pull-now-btn" onclick="pullLatestVocabFromGitHub(false)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition">🔄 從 GitHub 拉取最新字庫</button>
                             <button type="button" onclick="exportVocabBankCsv(true)" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition">📥 匯出本機新增 (CSV)</button>
@@ -1356,6 +1385,9 @@ function openVocabBankModal(initialTab = 'add', prefill = null) {
         if (prefill.traditional !== undefined && document.getElementById('vb-add-zh')) {
             document.getElementById('vb-add-zh').value = prefill.traditional;
         }
+        if (prefill.english !== undefined && document.getElementById('vb-add-en')) {
+            document.getElementById('vb-add-en').value = prefill.english;
+        }
         if (prefill.pronunciation !== undefined && document.getElementById('vb-add-pron')) {
             document.getElementById('vb-add-pron').value = prefill.pronunciation;
         }
@@ -1399,6 +1431,7 @@ function loadWordIntoVocabEditForm(thai) {
 
     const thaiEl = document.getElementById('vb-add-thai');
     const zhEl = document.getElementById('vb-add-zh');
+    const enEl = document.getElementById('vb-add-en');
     const pronEl = document.getElementById('vb-add-pron');
     const catEl = document.getElementById('vb-add-cat');
     const remarkEl = document.getElementById('vb-add-remark');
@@ -1413,6 +1446,7 @@ function loadWordIntoVocabEditForm(thai) {
         thaiEl.className = 'w-full p-3 border-2 border-indigo-200 bg-slate-100 rounded-xl thai-font text-lg text-slate-700 outline-none';
     }
     if (zhEl) zhEl.value = existing.traditional || '';
+    if (enEl) enEl.value = existing.english || '';
     if (pronEl) pronEl.value = existing.pronunciation || '';
     if (remarkEl) remarkEl.value = existing.remark || '';
     if (catEl) {
@@ -1442,6 +1476,7 @@ function cancelVocabEditMode(keepInputs = false) {
     _vocabBankEditingKey = '';
     const thaiEl = document.getElementById('vb-add-thai');
     const zhEl = document.getElementById('vb-add-zh');
+    const enEl = document.getElementById('vb-add-en');
     const pronEl = document.getElementById('vb-add-pron');
     const remarkEl = document.getElementById('vb-add-remark');
     const banner = document.getElementById('vb-edit-banner');
@@ -1454,6 +1489,7 @@ function cancelVocabEditMode(keepInputs = false) {
     }
     if (!keepInputs) {
         if (zhEl) zhEl.value = '';
+        if (enEl) enEl.value = '';
         if (pronEl) pronEl.value = '';
         if (remarkEl) remarkEl.value = '';
     }
@@ -1490,7 +1526,8 @@ function checkVocabBankDuplicateLive() {
         indicator.className = 'mt-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 flex flex-wrap items-center justify-between gap-2';
         indicator.innerHTML = '';
         const msgSpan = document.createElement('span');
-        msgSpan.textContent = `⚠️ 生字庫已有「${existing.thai}」＝ ${existing.traditional || '（無釋義）'}（${existing.category || '生字庫'}）`;
+        const meaningLabel = formatCsvMeaningCell(existing) || '（無釋義）';
+        msgSpan.textContent = `⚠️ 生字庫已有「${existing.thai}」＝ ${meaningLabel}（${existing.category || '生字庫'}）`;
         const editBtn = document.createElement('button');
         editBtn.type = 'button';
         editBtn.className = 'px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition shrink-0';
@@ -1517,6 +1554,7 @@ function checkVocabBankDuplicateLive() {
 function submitManualVocabBankAdd() {
     const thaiEl = document.getElementById('vb-add-thai');
     const zhEl = document.getElementById('vb-add-zh');
+    const enEl = document.getElementById('vb-add-en');
     const pronEl = document.getElementById('vb-add-pron');
     const catEl = document.getElementById('vb-add-cat');
     const remarkEl = document.getElementById('vb-add-remark');
@@ -1525,6 +1563,7 @@ function submitManualVocabBankAdd() {
         const res = updateWordInVocabBank({
             thai: _vocabBankEditingKey,
             traditional: zhEl?.value || '',
+            english: enEl?.value || '',
             pronunciation: pronEl?.value || '',
             category: catEl?.value || '生字庫',
             remark: remarkEl?.value || ''
@@ -1538,6 +1577,7 @@ function submitManualVocabBankAdd() {
     const res = addWordToVocabBank({
         thai: thaiEl?.value || '',
         traditional: zhEl?.value || '',
+        english: enEl?.value || '',
         pronunciation: pronEl?.value || '',
         category: catEl?.value || '✨ 自訂新字',
         remark: remarkEl?.value || ''
@@ -1546,6 +1586,7 @@ function submitManualVocabBankAdd() {
     if (res.status === 'added') {
         if (thaiEl) thaiEl.value = '';
         if (zhEl) zhEl.value = '';
+        if (enEl) enEl.value = '';
         if (pronEl) pronEl.value = '';
         if (remarkEl) remarkEl.value = '';
         checkVocabBankDuplicateLive();
@@ -1555,13 +1596,14 @@ function submitManualVocabBankAdd() {
 function submitManualVocabSrsAdd() {
     const thai = normalizeThaiVocabKey(document.getElementById('vb-add-thai')?.value || '');
     const traditional = String(document.getElementById('vb-add-zh')?.value || '').trim();
+    const english = String(document.getElementById('vb-add-en')?.value || '').trim();
     const pronunciation = String(document.getElementById('vb-add-pron')?.value || '').trim();
     const category = String(document.getElementById('vb-add-cat')?.value || '✨ 自訂新字').trim();
     if (!thai) {
         showVocabBankToast('⚠️ 請先輸入泰文詞彙。', 'warn');
         return;
     }
-    addWordToSrsOnly({ thai, traditional, pronunciation, category });
+    addWordToSrsOnly({ thai, traditional, english, pronunciation, category });
 }
 
 function saveVocabGitHubTokenOnly() {
@@ -1591,6 +1633,7 @@ function renderVocabBankSearchResults() {
             if (!w || !w.thai) continue;
             if (w.thai.toLowerCase().includes(q)
                 || (w.traditional && w.traditional.toLowerCase().includes(q))
+                || (w.english && w.english.toLowerCase().includes(q))
                 || (w.pronunciation && w.pronunciation.toLowerCase().includes(q))
                 || (w.remark && w.remark.toLowerCase().includes(q))) {
                 matches.push(w);
@@ -1610,7 +1653,10 @@ function renderVocabBankSearchResults() {
             <div class="min-w-0 flex-1">
                 <span class="thai-font font-black text-sm text-slate-900">${escapeVocabBankHtml(item.thai)}</span>
                 ${item.pronunciation ? `<span class="text-slate-400 font-mono text-[10px] ml-1">${escapeVocabBankHtml(item.pronunciation)}</span>` : ''}
-                <div class="text-slate-600 truncate">${escapeVocabBankHtml(item.traditional || '（未有中文意思）')}</div>
+                <div class="text-slate-600 truncate">
+                    ${escapeVocabBankHtml(item.traditional || '（未有中文意思）')}
+                    ${item.english ? `<span class="text-slate-400 ml-1">· ${escapeVocabBankHtml(item.english)}</span>` : ''}
+                </div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
                 <button type="button" class="vb-sr-play px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">🔊</button>
@@ -1664,12 +1710,12 @@ function renderVocabBankModalList() {
                         <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeVocabBankHtml(item.category || '✨ 自訂新字')}</span>
                         ${syncBadge}
                     </div>
-                    <div class="text-slate-700 font-medium mt-0.5">${escapeVocabBankHtml(item.traditional)}</div>
+                    <div class="text-slate-700 font-medium mt-0.5">${escapeVocabBankHtml(item.traditional)}${item.english ? `<span class="text-slate-500 font-normal ml-1.5">· ${escapeVocabBankHtml(item.english)}</span>` : ''}</div>
                     ${item.remark ? `<div class="text-[11px] text-amber-700 mt-0.5">📝 ${escapeVocabBankHtml(item.remark)}</div>` : ''}
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                     <button type="button" class="vb-play-btn px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200" title="聽發音">🔊</button>
-                    <button type="button" class="vb-edit-btn px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold" title="修改中文／拼音／筆記">✏️</button>
+                    <button type="button" class="vb-edit-btn px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold" title="修改中英文／拼音／筆記">✏️</button>
                     <button type="button" ${inSrs ? 'disabled' : ''} class="vb-srs-btn ${inSrs ? 'px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-100 text-emerald-700' : 'px-2 py-1 rounded-lg text-[10px] font-bold bg-amber-500 hover:bg-amber-600 text-white'}">${inSrs ? '✓ SRS' : '＋SRS'}</button>
                     ${mode === 'new' || mode === 'edit' ? `<button type="button" class="vb-del-btn px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold" title="${mode === 'edit' ? '取消修改' : '移除'}">✕</button>` : ''}
                 </div>`;

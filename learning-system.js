@@ -299,6 +299,7 @@ function registerCustomVocab(thai, meta) {
     custom[key] = {
         thai: key,
         traditional: meta.meaning || meta.traditional || prev.traditional || '',
+        english: meta.english !== undefined ? meta.english : (prev.english || ''),
         pronunciation: meta.pron || meta.pronunciation || prev.pronunciation || '',
         category: meta.category || prev.category || '自訂收藏'
     };
@@ -323,11 +324,12 @@ function lookupWordInfo(word) {
         }
     }
     const traditional = (srsEntry && srsEntry.meaning) || (custom && custom.traditional) || (curated && curated.traditional) || (base && base.traditional) || '';
+    const english = (srsEntry && srsEntry.english) || (custom && custom.english) || (base && base.english) || '';
     const pronunciation = (srsEntry && srsEntry.pron) || (custom && custom.pronunciation) || (curated && curated.pronunciation) || (base && base.pronunciation) || '';
     const category = (srsEntry && srsEntry.category) || (custom && custom.category) || (curated && curated.category) || (base && base.category) || '';
     const remark = (base && base.remark) || (custom && custom.remark) || '';
-    if (!traditional && !pronunciation && !remark && !base && !custom && !curated) return null;
-    return { thai: key, traditional, pronunciation, category, remark };
+    if (!traditional && !english && !pronunciation && !remark && !base && !custom && !curated) return null;
+    return { thai: key, traditional, english, pronunciation, category, remark };
 }
 
 function addCategoryToSrs(catName, btn) {
@@ -336,7 +338,7 @@ function addCategoryToSrs(catName, btn) {
     let added = 0;
     list.forEach(w => {
         const before = !!getSrs()[w.thai];
-        srsAddWord(w.thai, { meaning: w.traditional || '', pron: w.pronunciation || '', category: w.category || catName });
+        srsAddWord(w.thai, { meaning: w.traditional || '', english: w.english || '', pron: w.pronunciation || '', category: w.category || catName });
         if (!before) added++;
     });
     srsQueue = [];
@@ -366,7 +368,7 @@ function srsDueDate(box) {
 function srsAddWord(thai, meta) {
     const key = String(thai || '').trim();
     if (!key) return;
-    if (meta && (meta.meaning || meta.traditional || meta.pron || meta.pronunciation)) {
+    if (meta && (meta.meaning || meta.traditional || meta.english || meta.pron || meta.pronunciation)) {
         registerCustomVocab(key, meta);
     }
     const srs = getSrs();
@@ -374,6 +376,7 @@ function srsAddWord(thai, meta) {
         // Backfill missing metadata if word already exists
         if (meta) {
             if (!srs[key].meaning && (meta.meaning || meta.traditional)) srs[key].meaning = meta.meaning || meta.traditional;
+            if (!srs[key].english && meta.english) srs[key].english = meta.english;
             if (!srs[key].pron && (meta.pron || meta.pronunciation)) srs[key].pron = meta.pron || meta.pronunciation;
             if (!srs[key].category && meta.category) srs[key].category = meta.category;
             saveSrs(srs);
@@ -384,6 +387,7 @@ function srsAddWord(thai, meta) {
         box: 0,
         due: todayKey(),
         meaning: (meta && (meta.meaning || meta.traditional)) || '',
+        english: (meta && meta.english) || '',
         pron: (meta && (meta.pron || meta.pronunciation)) || '',
         category: (meta && meta.category) || ''
     };
@@ -404,6 +408,7 @@ function addNewSrsWords(n) {
             box: 0,
             due: todayKey(),
             meaning: w.traditional || '',
+            english: w.english || '',
             pron: w.pronunciation || '',
             category: w.category || '生字庫'
         };
@@ -451,6 +456,7 @@ function searchVocabForSrs() {
             if (matches.length >= 12) break;
             if ((w.thai && w.thai.toLowerCase().includes(q)) ||
                 (w.traditional && w.traditional.toLowerCase().includes(q)) ||
+                (w.english && w.english.toLowerCase().includes(q)) ||
                 (w.pronunciation && w.pronunciation.toLowerCase().includes(q)) ||
                 (w.remark && w.remark.toLowerCase().includes(q))) {
                 matches.push(w);
@@ -471,7 +477,7 @@ function searchVocabForSrs() {
             <div class="min-w-0 flex-1">
                 <span class="thai-font font-bold text-slate-800">${String(w.thai).replace(/</g, '&lt;')}</span>
                 ${w.pronunciation ? `<span class="text-xs text-slate-400 ml-1">${String(w.pronunciation).replace(/</g, '&lt;')}</span>` : ''}
-                <div class="text-xs text-slate-600 truncate">${String(w.traditional || '').replace(/</g, '&lt;')}</div>
+                <div class="text-xs text-slate-600 truncate">${String(w.traditional || '').replace(/</g, '&lt;')}${w.english ? `<span class="text-slate-400 ml-1">· ${String(w.english).replace(/</g, '&lt;')}</span>` : ''}</div>
                 ${w.remark ? `<div class="text-[11px] text-amber-700 truncate mt-0.5">📝 ${String(w.remark).replace(/</g, '&lt;')}</div>` : ''}
             </div>
             <div class="flex items-center gap-1 shrink-0">
@@ -481,7 +487,7 @@ function searchVocabForSrs() {
         const btns = row.querySelectorAll('button');
         btns[0].onclick = () => playAudio(w.thai);
         btns[1].onclick = () => {
-            srsAddWord(w.thai, { meaning: w.traditional, pron: w.pronunciation, category: w.category || '生字庫' });
+            srsAddWord(w.thai, { meaning: w.traditional, english: w.english || '', pron: w.pronunciation, category: w.category || '生字庫' });
             btns[1].textContent = '✓ 已加入';
             btns[1].className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-700';
             srsQueue = [];
@@ -577,6 +583,10 @@ function renderSrsCard() {
     const word = srsQueue[srsIndex];
     const info = lookupWordInfo(word);
     const meaning = info && info.traditional ? info.traditional : '（未有釋義：可點翻面或問 AI）';
+    const english = info && info.english ? info.english : '';
+    const englishSubHtml = english
+        ? `<div class="text-sm font-semibold text-slate-500 mt-1">${String(english).replace(/</g, '&lt;')}</div>`
+        : '';
     const pron = info && info.pronunciation ? info.pronunciation : '';
     const cat = info && info.category ? info.category : '生字庫';
     const remarkEl = document.getElementById('srs-card-remark');
@@ -597,14 +607,14 @@ function renderSrsCard() {
     if (srsMode === 'zh2thai') {
         card.className = 'text-3xl sm:text-4xl font-extrabold text-slate-800 cursor-pointer select-none py-4';
         card.textContent = meaning;
-        document.getElementById('srs-card-meaning').innerHTML = `<span class="thai-font text-4xl font-black text-amber-700">${word.replace(/</g, '&lt;')}</span>`;
+        document.getElementById('srs-card-meaning').innerHTML = `<span class="thai-font text-4xl font-black text-amber-700">${word.replace(/</g, '&lt;')}</span>${englishSubHtml}`;
         document.getElementById('srs-card-pron').textContent = pron;
         if (typeWrap) typeWrap.classList.remove('hidden');
         if (flipHint) flipHint.textContent = '先試講或打泰文，再撳「核對 / 翻面」';
     } else if (srsMode === 'listen2type') {
         card.className = 'text-xl font-bold text-cyan-800 cursor-pointer select-none py-4';
         card.innerHTML = `<button type="button" onclick="playSrsWord(event)" class="px-6 py-3 bg-cyan-700 text-white rounded-full text-lg font-bold shadow hover:bg-cyan-800 transition">🔊 聽讀音並拼寫泰文</button>`;
-        document.getElementById('srs-card-meaning').innerHTML = `<span class="thai-font text-4xl font-black text-slate-900">${word.replace(/</g, '&lt;')}</span><div class="text-lg font-bold text-slate-600 mt-1">${meaning.replace(/</g, '&lt;')}</div>`;
+        document.getElementById('srs-card-meaning').innerHTML = `<span class="thai-font text-4xl font-black text-slate-900">${word.replace(/</g, '&lt;')}</span><div class="text-lg font-bold text-slate-600 mt-1">${meaning.replace(/</g, '&lt;')}</div>${englishSubHtml}`;
         document.getElementById('srs-card-pron').textContent = pron;
         if (typeWrap) typeWrap.classList.remove('hidden');
         if (flipHint) flipHint.textContent = '聽清楚聲調同拼字，打完撳「核對」';
@@ -612,7 +622,7 @@ function renderSrsCard() {
     } else {
         card.className = 'thai-font text-5xl sm:text-6xl font-extrabold text-slate-800 cursor-pointer select-none';
         card.textContent = word;
-        document.getElementById('srs-card-meaning').textContent = meaning;
+        document.getElementById('srs-card-meaning').innerHTML = `${meaning.replace(/</g, '&lt;')}${englishSubHtml}`;
         document.getElementById('srs-card-pron').textContent = pron;
         if (typeWrap) typeWrap.classList.add('hidden');
         if (flipHint) flipHint.textContent = '點擊泰文翻面查看意思與讀音';

@@ -1216,6 +1216,7 @@ function addQuizChoiceToSrs(choiceIdx, btn) {
     if (!item || !item.thai || typeof srsAddWord !== 'function') return;
     srsAddWord(item.thai, {
         meaning: item.traditional || '',
+        english: item.english || '',
         pron: item.pronunciation || '',
         category: item.category || '生字庫'
     });
@@ -1265,6 +1266,7 @@ function generateVocabQuestions() {
         const choiceItems = shuffleQuizArray([item, ...distractors]).map(v => ({
             thai: v.thai,
             traditional: v.traditional,
+            english: v.english || '',
             pronunciation: v.pronunciation || '',
             remark: v.remark || '',
             category: v.category || '生字庫',
@@ -1276,6 +1278,7 @@ function generateVocabQuestions() {
         const correctIndex = choiceItems.findIndex(c => c.isCorrect);
         const correctAnswer = choices[correctIndex];
         const pronText = item.pronunciation ? ` (${escapeSpeakingHtml(item.pronunciation)})` : '';
+        const enText = item.english ? ` <span class="text-slate-500">· ${escapeSpeakingHtml(item.english)}</span>` : '';
         const remarkHtml = item.remark ? `<div class="mt-1.5 text-amber-700">📝 筆記：${escapeSpeakingHtml(item.remark)}</div>` : '';
 
         return {
@@ -1284,6 +1287,7 @@ function generateVocabQuestions() {
             target: direction === 'zh2thai' ? item.traditional : item.thai,
             targetThai: item.thai,
             meaning: item.traditional,
+            english: item.english || '',
             pronunciation: item.pronunciation || '',
             remark: item.remark || '',
             category: item.category || '生字庫',
@@ -1294,7 +1298,7 @@ function generateVocabQuestions() {
             correctIndex,
             choices,
             choiceItems,
-            explanation: `<span class="thai-font font-bold text-slate-800">${escapeSpeakingHtml(item.thai)}</span>${pronText} ＝ <strong>${escapeSpeakingHtml(item.traditional)}</strong>${remarkHtml}`
+            explanation: `<span class="thai-font font-bold text-slate-800">${escapeSpeakingHtml(item.thai)}</span>${pronText} ＝ <strong>${escapeSpeakingHtml(item.traditional)}</strong>${enText}${remarkHtml}`
         };
     });
 }
@@ -1537,6 +1541,7 @@ function submitAnswer(selectedIndex) {
         if (q.type === 'vocab' && (q.targetThai || q.target) && typeof srsAddWord === 'function') {
             srsAddWord(q.targetThai || q.target, {
                 meaning: q.meaning || '',
+                english: q.english || '',
                 pron: q.pronunciation || '',
                 category: q.category || '生字庫'
             });
@@ -1606,20 +1611,23 @@ function submitAnswer(selectedIndex) {
             if (letterEl) letterEl.className = "quiz-option-letter shrink-0 w-7 h-7 rounded-full bg-slate-100 text-slate-400 text-xs font-extrabold flex items-center justify-center";
         }
 
-        // Reveal paired Thai + Chinese translation under EVERY choice in Vocabulary Match
+        // Reveal paired Thai + Chinese + English translation under EVERY choice in Vocabulary Match
         if (q.type === 'vocab' && q.choiceItems && q.choiceItems[itemIdx] && metaEl) {
             const c = q.choiceItems[itemIdx];
             const inSrs = Boolean(srsStore && srsStore[c.thai]);
             const pronHtml = c.pronunciation
                 ? `<span class="text-slate-400 ml-1">(${escapeSpeakingHtml(c.pronunciation)})</span>`
                 : '';
+            const enHtml = c.english
+                ? `<span class="text-slate-500 font-normal ml-1.5">· ${escapeSpeakingHtml(c.english)}</span>`
+                : '';
             const remarkHtml = c.remark
                 ? `<div class="text-[11px] text-amber-700 mt-1 leading-relaxed">📝 ${escapeSpeakingHtml(c.remark)}</div>`
                 : '';
 
             const labelHtml = q.direction === 'zh2thai'
-                ? `<div><span class="font-bold text-slate-500">中文譯字：</span><span class="font-bold text-slate-800 text-sm">${escapeSpeakingHtml(c.traditional)}</span>${pronHtml}</div>`
-                : `<div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span><span class="font-bold text-slate-500">對應泰文：</span><span class="thai-font font-bold text-slate-900 text-base">${escapeSpeakingHtml(c.thai)}</span>${pronHtml}</span><span class="text-slate-300">|</span><span><span class="font-bold text-slate-500">中文譯字：</span><span class="font-bold text-slate-700">${escapeSpeakingHtml(c.traditional)}</span></span></div>`;
+                ? `<div><span class="font-bold text-slate-500">中文譯字：</span><span class="font-bold text-slate-800 text-sm">${escapeSpeakingHtml(c.traditional)}</span>${enHtml}${pronHtml}</div>`
+                : `<div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span><span class="font-bold text-slate-500">對應泰文：</span><span class="thai-font font-bold text-slate-900 text-base">${escapeSpeakingHtml(c.thai)}</span>${pronHtml}</span><span class="text-slate-300">|</span><span><span class="font-bold text-slate-500">中英譯字：</span><span class="font-bold text-slate-700">${escapeSpeakingHtml(c.traditional)}</span>${enHtml}</span></div>`;
 
             metaEl.classList.remove('hidden');
             metaEl.className = itemIdx === correctIndex
