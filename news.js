@@ -761,7 +761,7 @@ ${fullPreview}
   "title_gloss": [["泰文詞1","1-4字繁中"],["泰文詞2","1-4字繁中"]],
   "fun_title": "一句廣東話亮點導讀（20字內，點出新聞看點）",
   "summary": ["4點繁體中文懶人包，每點30字內，涵蓋全文來龍去脈與重點細節"],
-  "vocab": [{"th":"泰文詞語","pron":"羅馬拼音","zh":"繁體中文解釋"} 共8個，揀文章中最具 CU-TFL 或實用價值嘅詞],
+  "vocab": [{"th":"泰文詞語","pron":"羅馬拼音","zh":"繁體中文解釋","en":"concise English meaning (1-6 words)"} 共8個，揀文章中最具 CU-TFL 或實用價值嘅詞；每個詞必須同時提供 zh 同 en],
   "quiz": [{"q":"泰文理解問題","options":["泰文選項1","泰文選項2","泰文選項3","泰文選項4"],"answer":0,"why":"繁體中文解釋"} 共3題：第1題考主旨、第2題考細節、第3題考推論，answer是0-3],
   "funfact": "一個同呢單新聞相關嘅泰國文化/社會/商務背景知識（繁體中文，70字內）"
 }`;
@@ -1036,16 +1036,18 @@ function renderNewsAnalysis(a) {
             <div class="flex-1 min-w-0">
                 <span class="thai-font font-bold text-slate-800">${escapeNewsHtml(v.th)}</span>
                 <span class="text-xs text-slate-400 ml-2">${escapeNewsHtml(v.pron || '')}</span>
-                <div class="text-xs text-slate-500">${escapeNewsHtml(v.zh || '')}</div>
+                <div class="text-xs text-slate-500">${escapeNewsHtml(v.zh || '')}${v.en ? `<span class="news-vocab-en text-slate-400 ml-1.5">· ${escapeNewsHtml(v.en)}</span>` : `<span class="news-vocab-en text-slate-300 ml-1.5"></span>`}</div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
                 <button type="button" class="px-2 py-1 rounded-lg bg-white border text-xs hover:bg-slate-100" title="聽發音" onclick="playAudio(newsVocabTh(${i}))">🔊</button>
                 <button type="button" ${inSrs ? 'disabled' : ''} class="${inSrs ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200' : 'px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-500 text-white hover:bg-amber-600 transition'}" title="加入 SRS 生字重溫" onclick="addNewsVocabToSrs(${i}, this)">${inSrs ? '✓ SRS' : '＋SRS'}</button>
-                <button type="button" ${inBank ? 'disabled' : ''} class="${inBank ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-500' : 'px-2 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition'}" title="${inBank ? '生字庫已有此詞' : '查重並加入主生字庫'}" onclick="addNewsVocabToBank(${i}, this)">${inBank ? '✓ 庫已有' : '＋生字庫'}</button>
+                <button type="button" ${inBank ? 'disabled' : ''} class="${inBank ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-500' : 'px-2 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition'}" title="${inBank ? '生字庫已有此詞' : '查重並加入主生字庫（中英對照）'}" onclick="addNewsVocabToBank(${i}, this)">${inBank ? '✓ 庫已有' : '＋生字庫'}</button>
             </div>`;
+        row.dataset.newsVocabIndex = String(i);
         vocab.appendChild(row);
     });
     window._newsVocab = a.vocab || [];
+    ensureNewsVocabEnglish(a);
 
     renderNewsParagraphsOnly(a.paragraphs || []);
 
@@ -1076,10 +1078,45 @@ function newsVocabTh(i) {
     return (window._newsVocab || [])[i]?.th || '';
 }
 
+const _newsVocabEnPending = new WeakSet();
+
+// Older cached analyses (before English was added to the prompt) only have zh.
+// Fill in English in one small AI call so every news word is bilingual.
+async function ensureNewsVocabEnglish(a) {
+    const list = a && Array.isArray(a.vocab) ? a.vocab : [];
+    const missing = list.filter(v => v && v.th && !String(v.en || '').trim());
+    if (!missing.length || _newsVocabEnPending.has(list)) return;
+    if (typeof aiTranslateVocabToEnglish !== 'function') return;
+    _newsVocabEnPending.add(list);
+    try {
+        const map = await aiTranslateVocabToEnglish(missing.map(v => ({ thai: v.th, traditional: v.zh || '' })));
+        let changed = false;
+        list.forEach((v, i) => {
+            const en = map.get(normalizeThaiVocabKey(v.th));
+            if (en && !String(v.en || '').trim()) {
+                v.en = en;
+                changed = true;
+                const span = document.querySelector(`#news-vocab [data-news-vocab-index="${i}"] .news-vocab-en`);
+                if (span && window._newsVocab === list) {
+                    span.textContent = `· ${en}`;
+                    span.className = 'news-vocab-en text-slate-400 ml-1.5';
+                }
+            }
+        });
+        if (changed && currentArticle?.url && window._currentNewsAnalysis === a && typeof saveNewsCache === 'function') {
+            saveNewsCache(currentArticle.url, a, currentArticle.text);
+        }
+    } catch (err) {
+        console.warn('News vocab English backfill skipped:', err && err.message);
+    } finally {
+        _newsVocabEnPending.delete(list);
+    }
+}
+
 function addNewsVocabToSrs(i, btn) {
     const v = (window._newsVocab || [])[i];
     if (!v || typeof srsAddWord !== 'function') return;
-    srsAddWord(v.th, { meaning: v.zh || '', pron: v.pron || '', category: '📰 新聞詞彙' });
+    srsAddWord(v.th, { meaning: v.zh || '', english: v.en || '', pron: v.pron || '', category: '📰 新聞詞彙' });
     btn.textContent = '✓ SRS';
     btn.disabled = true;
     btn.className = 'px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200';
@@ -1091,6 +1128,7 @@ function addNewsVocabToBank(i, btn) {
     const res = addWordToVocabBank({
         thai: v.th,
         traditional: v.zh || '',
+        english: v.en || '',
         pronunciation: v.pron || '',
         category: '📰 新聞新字'
     });

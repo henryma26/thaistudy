@@ -207,14 +207,16 @@ function getPersonaVocabCategory(p) {
     return isFormalPersona(p) ? '🎓 CU-TFL 正式詞彙' : '🇹🇭 泰語拍檔潮語';
 }
 
-function saveWordToSharedSrs(thai, meaning, pron, btn, categoryOverride) {
+function saveWordToSharedSrs(thai, meaning, pron, btn, categoryOverride, english) {
     const word = String(thai || '').trim();
     if (!word) return;
     const cat = categoryOverride || getPersonaVocabCategory(getActivePersona());
+    const en = String(english || '').trim();
     try {
         const custom = JSON.parse(localStorage.getItem(LS_CUSTOM_VOCAB_KEY) || '{}');
         custom[word] = {
             thai: word,
+            english: en || custom[word]?.english || '',
             traditional: meaning || custom[word]?.traditional || '',
             pronunciation: pron || custom[word]?.pronunciation || '',
             category: cat
@@ -223,9 +225,10 @@ function saveWordToSharedSrs(thai, meaning, pron, btn, categoryOverride) {
 
         const srs = JSON.parse(localStorage.getItem(LS_SRS_KEY) || '{}');
         if (!srs[word]) {
-            srs[word] = { box: 0, due: todayKey(), meaning: meaning || '', pron: pron || '', category: cat };
+            srs[word] = { box: 0, due: todayKey(), meaning: meaning || '', english: en, pron: pron || '', category: cat };
         } else {
             if (!srs[word].meaning && meaning) srs[word].meaning = meaning;
+            if (!srs[word].english && en) srs[word].english = en;
             if (!srs[word].pron && pron) srs[word].pron = pron;
         }
         localStorage.setItem(LS_SRS_KEY, JSON.stringify(srs));
@@ -239,11 +242,12 @@ function saveWordToSharedSrs(thai, meaning, pron, btn, categoryOverride) {
     }
 }
 
-function saveWordToSharedVocabBank(thai, meaning, pron, remark, btn, categoryOverride) {
+function saveWordToSharedVocabBank(thai, meaning, pron, remark, btn, categoryOverride, english) {
     if (typeof addWordToVocabBank !== 'function') return;
     const cat = categoryOverride || getPersonaVocabCategory(getActivePersona());
     const res = addWordToVocabBank({
         thai,
+        english: english || '',
         traditional: meaning || '',
         pronunciation: pron || '',
         remark: remark || '',
@@ -788,7 +792,7 @@ function renderChatMessages() {
                     infoDiv.className = 'min-w-0 flex-1';
                     infoDiv.innerHTML = `
                         <div><span class="thai-font font-black text-slate-900 text-sm">${esc(sl.th)}</span> <span class="text-slate-400 font-mono text-[11px]">${esc(sl.pron || '')}</span></div>
-                        <div class="text-slate-700 font-medium mt-0.5">${esc(sl.zh || '')}${sl.vibe ? ` <span class="${formal ? 'text-indigo-700' : 'text-sky-700'}">· ${esc(sl.vibe)}</span>` : ''}</div>`;
+                        <div class="text-slate-700 font-medium mt-0.5">${esc(sl.zh || '')}${sl.en ? ` <span class="text-slate-500 font-normal">· ${esc(sl.en)}</span>` : ''}${sl.vibe ? ` <span class="${formal ? 'text-indigo-700' : 'text-sky-700'}">· ${esc(sl.vibe)}</span>` : ''}</div>`;
                     const actDiv = document.createElement('div');
                     actDiv.className = 'flex flex-wrap items-center justify-end gap-1 shrink-0';
                     const pBtn = document.createElement('button');
@@ -803,7 +807,7 @@ function renderChatMessages() {
                         ? 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-700'
                         : 'px-2 py-0.5 bg-amber-500 text-white rounded-lg text-[11px] font-bold hover:bg-amber-600';
                     sBtn.textContent = inSrs ? '✓ 已入 SRS' : '＋SRS';
-                    sBtn.onclick = () => saveWordToSharedSrs(sl.th, sl.zh, sl.pron, sBtn, vocabCat);
+                    sBtn.onclick = () => saveWordToSharedSrs(sl.th, sl.zh, sl.pron, sBtn, vocabCat, sl.en || '');
                     const bBtn = document.createElement('button');
                     bBtn.type = 'button';
                     bBtn.disabled = inBank;
@@ -811,7 +815,7 @@ function renderChatMessages() {
                         ? 'px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-200 text-slate-500'
                         : 'px-2 py-0.5 bg-indigo-600 text-white rounded-lg text-[11px] font-bold hover:bg-indigo-700';
                     bBtn.textContent = inBank ? '✓ 庫已有' : '＋生字庫';
-                    bBtn.onclick = () => saveWordToSharedVocabBank(sl.th, sl.zh, sl.pron, sl.vibe || '', bBtn, vocabCat);
+                    bBtn.onclick = () => saveWordToSharedVocabBank(sl.th, sl.zh, sl.pron, sl.vibe || '', bBtn, vocabCat, sl.en || '');
                     actDiv.appendChild(pBtn);
                     actDiv.appendChild(sBtn);
                     actDiv.appendChild(bBtn);
@@ -1052,7 +1056,7 @@ Respond in PURE JSON:
   "reply_th": "<2-4 sentences of authentic, dignified, polite formal CU-TFL examiner Thai reacting directly to Henry's LATEST message, then asking ONE clear, progressive follow-up or probing question in formal Thai (zero slang, zero casual contractions like มั้ย/ป่ะ/จ้า).>",
   "reply_zh": "<Accurate Traditional Chinese translation of reply_th>",
   "slangs": [
-    {"th":"<formal Thai vocabulary word, academic phrase, or high-scoring discourse connector actually used in reply_th>","pron":"<romanization>","zh":"<concise Traditional Chinese/Cantonese meaning>","vibe":"<short CU-TFL formal usage tip in Cantonese>"}
+    {"th":"<formal Thai vocabulary word, academic phrase, or high-scoring discourse connector actually used in reply_th>","pron":"<romanization>","zh":"<concise Traditional Chinese/Cantonese meaning>","en":"<concise English meaning, 1-6 words>","vibe":"<short CU-TFL formal usage tip in Cantonese>"}
   ],
   "quick_replies": ["<1 concise formal CU-TFL Thai answer starter Henry can study/type next>", "<1 alternative formal CU-TFL Thai perspective starter>"]
 }
@@ -1070,7 +1074,7 @@ Respond in PURE JSON:
   "reply_th": "<2-4 lively, authentic Thai sentences texting back like a real Thai local on LINE; react naturally and directly to Henry's LATEST message, share local Thai culture/trend tidbits when relevant, and ask an engaging casual follow-up question so he keeps typing Thai!>",
   "reply_zh": "<Natural Hong Kong Cantonese / Traditional Chinese translation of reply_th>",
   "slangs": [
-    {"th":"<slang or colloquial Thai word/phrase you used in reply_th>","pron":"<romanization>","zh":"<concise Cantonese/Traditional Chinese meaning>","vibe":"<short usage note/cultural vibe in Cantonese>"}
+    {"th":"<slang or colloquial Thai word/phrase you used in reply_th>","pron":"<romanization>","zh":"<concise Cantonese/Traditional Chinese meaning>","en":"<concise English meaning, 1-6 words>","vibe":"<short usage note/cultural vibe in Cantonese>"}
   ],
   "quick_replies": ["<1 short natural casual Thai reply Henry could type next>", "<1 alternative casual Thai reply>"]
 }

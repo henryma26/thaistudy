@@ -157,7 +157,9 @@ function applyLocalEditsToVocabBank(index) {
             ed.syncedAt = null;
             changed = true;
         }
-        target.english = String(ed.english || '').trim();
+        if (ed.english !== undefined) {
+            target.english = String(ed.english || '').trim();
+        }
         target.traditional = String(ed.traditional || '').trim();
         target.pronunciation = String(ed.pronunciation || '').trim();
         target.category = String(ed.category || target.category || '生字庫').trim();
@@ -340,7 +342,12 @@ function addWordToVocabBank(rawEntry, options = {}) {
         return { status: 'missing_meaning' };
     }
 
-    const english = String(rawEntry.english || rawEntry.en || '').trim();
+    let english = String(rawEntry.english || rawEntry.en || '').trim();
+    const hasAiKey = Boolean(readVocabBankDeepSeekKey());
+    if (!english && !hasAiKey && options.promptIfMissing !== false && !options.silent) {
+        const enInput = window.prompt(`「${thai}」＝ ${traditional}\n請輸入英文意思 English（未設定 DeepSeek key，所以未能自動翻譯；可留空）：`, '');
+        if (enInput !== null) english = enInput.trim();
+    }
     const pronunciation = String(rawEntry.pronunciation || rawEntry.pron || '').trim();
     const category = String(rawEntry.category || '✨ 自訂新字').trim() || '✨ 自訂新字';
     const remark = String(rawEntry.remark || rawEntry.note || '').trim();
@@ -370,9 +377,178 @@ function addWordToVocabBank(rawEntry, options = {}) {
 
     const total = typeof vocabularyDataList !== 'undefined' ? vocabularyDataList.length : localList.length;
     if (!options.silent) {
-        showVocabBankToast(`✅ 已加入生字庫：「${thai}」＝ ${english ? `${english} / ` : ''}${traditional}（目前共 ${total.toLocaleString('en-US')} 字）`, 'success');
+        showVocabBankToast(`✅ 已加入生字庫：「${thai}」＝ ${english ? `${english} / ` : ''}${traditional}${!english && hasAiKey ? '（英文翻譯 AI 補充中…）' : ''}（目前共 ${total.toLocaleString('en-US')} 字）`, 'success');
+    }
+    if (!english && hasAiKey) {
+        queueVocabEnglishBackfill(thai);
     }
     return { status: 'added', item: bankEntry };
+}
+
+// =========================================================================
+// Bilingual guarantee: every vocab bank word should carry an English meaning
+// =========================================================================
+
+function readVocabBankDeepSeekKey() {
+    if (typeof readDeepSeekKey === 'function') {
+        try {
+            const k = readDeepSeekKey();
+            if (k) return k;
+        } catch (e) {}
+    }
+    try {
+        return String(localStorage.getItem('deepseek_api_key') || '')
+            .trim()
+            .replace(/^Bearer\s+/i, '')
+            .replace(/^["']|["']$/g, '')
+            .trim();
+    } catch (e) {
+        return '';
+    }
+}
+
+// items: [{ thai, traditional }] -> Map(normalizedThai -> english)
+async function aiTranslateVocabToEnglish(items) {
+    const seen = new Set();
+    const clean = [];
+    for (const it of items || []) {
+        const thai = normalizeThaiVocabKey(it && (it.thai || it.th));
+        if (!thai || seen.has(thai)) continue;
+        seen.add(thai);
+        clean.push({ thai, zh: String(it.traditional || it.zh || it.meaning || '').trim() });
+    }
+    const out = new Map();
+    if (!clean.length) return out;
+    const key = readVocabBankDeepSeekKey();
+    if (!key) throw new Error('NO_API_KEY');
+
+    const BATCH = 40;
+    for (let start = 0; start < clean.length; start += BATCH) {
+        const batch = clean.slice(start, start + BATCH);
+        const prompt = `You are a Thai–English lexicographer helping a Hong Kong learner.
+For each Thai word, give a concise, natural English meaning (1–6 words) that matches the given Traditional Chinese meaning. For particles or slang, give a short English gloss (e.g. "softening particle", "awesome (slang)").
+Return pure JSON only: {"items":[{"thai":"<same Thai>","en":"<English>"}]}
+Words:
+${JSON.stringify(batch.map(b => ({ thai: b.thai, zh: b.zh })))}`;
+        const res = await fetch('https://api.deepseek.com/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+            body: JSON.stringify({
+                model: 'deepseek-flash',
+                messages: [{ role: 'user', content: prompt }],
+                temperature: 0.2,
+                thinking: { type: 'disabled' },
+                response_format: { type: 'json_object' }
+            })
+        });
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            const message = errData.error?.message || `HTTP ${res.status}`;
+            if (res.status === 401) throw new Error('BAD_API_KEY');
+            throw new Error(`DeepSeek ${res.status}: ${message}`);
+        }
+        const data = await res.json();
+        const text = String(data.choices?.[0]?.message?.content || '').replace(/```json|```/g, '').trim();
+        let parsed;
+        try {
+            parsed = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+        } catch (e) {
+            continue;
+        }
+        const rows = Array.isArray(parsed) ? parsed : (parsed.items || []);
+        for (const row of rows) {
+            const k = normalizeThaiVocabKey(row && row.thai);
+            const en = String(row && (row.en || row.english) || '').trim();
+            if (k && en && seen.has(k)) out.set(k, en);
+        }
+    }
+    return out;
+}
+
+const _vocabEnglishQueue = new Set();
+let _vocabEnglishTimer = null;
+
+function queueVocabEnglishBackfill(thai) {
+    const key = normalizeThaiVocabKey(thai);
+    if (!key) return;
+    _vocabEnglishQueue.add(key);
+    clearTimeout(_vocabEnglishTimer);
+    _vocabEnglishTimer = setTimeout(flushVocabEnglishBackfill, 500);
+}
+
+function applyEnglishToBankWord(thai, english) {
+    const entry = hasVocabInBank(thai);
+    if (!entry || String(entry.english || '').trim() || !english) return false;
+    const res = updateWordInVocabBank({
+        thai: entry.thai,
+        english,
+        traditional: entry.traditional || '',
+        pronunciation: entry.pronunciation || '',
+        category: entry.category || '',
+        remark: entry.remark || ''
+    }, { silent: true });
+    return res && res.status === 'updated';
+}
+
+async function flushVocabEnglishBackfill() {
+    const keys = [..._vocabEnglishQueue];
+    _vocabEnglishQueue.clear();
+    const items = keys
+        .map(k => hasVocabInBank(k))
+        .filter(e => e && !String(e.english || '').trim());
+    if (!items.length) return;
+    try {
+        const map = await aiTranslateVocabToEnglish(items);
+        const done = [];
+        for (const e of items) {
+            const en = map.get(normalizeThaiVocabKey(e.thai));
+            if (en && applyEnglishToBankWord(e.thai, en)) done.push(`「${e.thai}」＝ ${en}`);
+        }
+        if (done.length) {
+            showVocabBankToast(`🌐 已自動補上英文：${done.slice(0, 3).join('、')}${done.length > 3 ? ` 等 ${done.length} 個` : ''}`, 'success');
+        }
+    } catch (err) {
+        const msg = String(err && err.message || err);
+        showVocabBankToast(
+            msg.includes('KEY')
+                ? '⚠️ 未能自動補英文（DeepSeek key 無效）。可之後喺生字庫撳「🌐 AI 補齊英文」。'
+                : '⚠️ 英文自動翻譯暫時失敗，可之後喺生字庫撳「🌐 AI 補齊英文」。',
+            'warn'
+        );
+    }
+}
+
+function getVocabWordsMissingEnglish() {
+    if (typeof vocabularyDataList === 'undefined' || !Array.isArray(vocabularyDataList)) return [];
+    return vocabularyDataList.filter(w => w && w.thai && !String(w.english || '').trim());
+}
+
+async function backfillMissingEnglishInVocabBank(btn) {
+    const missing = getVocabWordsMissingEnglish();
+    if (!missing.length) {
+        showVocabBankToast('✅ 全部生字都已經有英文意思！', 'success');
+        return;
+    }
+    if (!readVocabBankDeepSeekKey()) {
+        showVocabBankToast('⚠️ 請先喺右下角 AI 助理貼上 DeepSeek API Key，先可以自動補英文。', 'warn');
+        return;
+    }
+    const original = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = `⏳ AI 補緊 ${missing.length} 個字嘅英文…`; }
+    try {
+        const map = await aiTranslateVocabToEnglish(missing);
+        let n = 0;
+        for (const e of missing) {
+            const en = map.get(normalizeThaiVocabKey(e.thai));
+            if (en && applyEnglishToBankWord(e.thai, en)) n++;
+        }
+        showVocabBankToast(`🌐 已補齊 ${n} 個生字嘅英文意思${n ? '（記得去「☁️ GitHub 同步」上傳）' : ''}`, n ? 'success' : 'info');
+    } catch (err) {
+        showVocabBankToast(`❌ 補英文失敗：${err.message || String(err)}`, 'error');
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = original; }
+        refreshVocabBankUiBadges();
+    }
 }
 
 function removeLocalAddedVocab(thai) {
@@ -491,7 +667,7 @@ function updateWordInVocabBank(rawEntry, options = {}) {
     renderVocabBankModalList();
 
     if (!options.silent) {
-        showVocabBankToast(`✏️ 已更新生字：「${thai}」＝ ${traditional}（可去「☁️ GitHub 同步」保存至雲端）`, 'success');
+        showVocabBankToast(`✏️ 已更新生字：「${thai}」＝ ${english ? `${english} / ` : ''}${traditional}（可去「☁️ GitHub 同步」保存至雲端）`, 'success');
     }
     return { status: 'updated', item: existing };
 }
@@ -511,16 +687,18 @@ function addWordToSrsOnly(rawEntry, btn) {
     const thai = normalizeThaiVocabKey(rawEntry && (rawEntry.thai || rawEntry.th));
     if (!thai) return false;
     const meaning = String(rawEntry.traditional || rawEntry.meaning || rawEntry.zh || '').trim();
+    const english = String(rawEntry.english || rawEntry.en || '').trim();
     const pron = String(rawEntry.pronunciation || rawEntry.pron || '').trim();
     const category = String(rawEntry.category || '💬 AI 對話').trim();
 
     if (typeof srsAddWord === 'function') {
-        srsAddWord(thai, { meaning, pron, category });
+        srsAddWord(thai, { meaning, english, pron, category });
     } else {
         try {
             const custom = JSON.parse(localStorage.getItem('thai_custom_vocab') || '{}');
             custom[thai] = {
                 thai,
+                english: english || custom[thai]?.english || '',
                 traditional: meaning || custom[thai]?.traditional || '',
                 pronunciation: pron || custom[thai]?.pronunciation || '',
                 category
@@ -531,9 +709,10 @@ function addWordToSrsOnly(rawEntry, btn) {
             const d = new Date();
             const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
             if (!srs[thai]) {
-                srs[thai] = { box: 0, due: today, meaning, pron, category };
+                srs[thai] = { box: 0, due: today, meaning, english, pron, category };
             } else {
                 if (!srs[thai].meaning && meaning) srs[thai].meaning = meaning;
+                if (!srs[thai].english && english) srs[thai].english = english;
                 if (!srs[thai].pron && pron) srs[thai].pron = pron;
             }
             localStorage.setItem('thai_srs', JSON.stringify(srs));
@@ -972,7 +1151,9 @@ async function syncVocabBankToGitHub() {
             const target = remoteMap.get(key);
             if (!target) continue;
             if (!entriesMatchVocabFields(target, ed)) {
-                target.english = String(ed.english || '').trim();
+                if (ed.english !== undefined) {
+                    target.english = String(ed.english || '').trim();
+                }
                 target.traditional = String(ed.traditional || '').trim();
                 target.pronunciation = String(ed.pronunciation || '').trim();
                 target.category = String(ed.category || target.category || '生字庫').trim();
@@ -1004,6 +1185,25 @@ async function syncVocabBankToGitHub() {
                 }
                 remoteMap.set(key, cleanEntry);
                 toAppend.push(cleanEntry);
+            }
+        }
+
+        // Before committing, auto-fill any newly added words that are still missing English
+        const missingEnForSync = toAppend.filter(w => !w.english);
+        if (missingEnForSync.length && readVocabBankDeepSeekKey()) {
+            try {
+                setStatus(`⏳ 步驟 2.5/4：正在用 AI 自動補齊 ${missingEnForSync.length} 個新字嘅英文翻譯…`);
+                const enMap = await aiTranslateVocabToEnglish(missingEnForSync);
+                for (const entry of missingEnForSync) {
+                    const en = enMap.get(normalizeThaiVocabKey(entry.thai));
+                    if (en) {
+                        entry.english = en;
+                        const localItem = localList.find(i => normalizeThaiVocabKey(i.thai) === normalizeThaiVocabKey(entry.thai));
+                        if (localItem) localItem.english = en;
+                    }
+                }
+            } catch (enErr) {
+                console.warn('Pre-sync English backfill skipped:', enErr && enErr.message);
             }
         }
 
@@ -1257,7 +1457,7 @@ function ensureVocabBankModal() {
                             <input id="vb-add-zh" type="text" placeholder="例：大佬、狠角色" class="w-full p-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400">
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">英文意思 English（可選）</label>
+                            <label class="block text-xs font-bold text-slate-600 mb-1">英文意思 English（留空時 AI 自動補譯）</label>
                             <input id="vb-add-en" type="text" placeholder="例：heavy hitter, boss" class="w-full p-2.5 border rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400">
                         </div>
                     </div>
@@ -1302,6 +1502,7 @@ function ensureVocabBankModal() {
                         <div class="text-xs text-slate-600">撳任何生字旁邊嘅 <b>✏️</b> 即可修改中英文意思、拼音或筆記；匯出 CSV 會自動包含「英文 / 中文」對照</div>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" id="vb-pull-now-btn" onclick="pullLatestVocabFromGitHub(false)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition">🔄 從 GitHub 拉取最新字庫</button>
+                            <button type="button" onclick="backfillMissingEnglishInVocabBank(this)" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition">🌐 AI 補齊英文</button>
                             <button type="button" onclick="exportVocabBankCsv(true)" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition">📥 匯出本機新增 (CSV)</button>
                             <button type="button" onclick="exportVocabBankCsv(false)" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold transition">📦 匯出完整字庫 (CSV)</button>
                         </div>

@@ -71,6 +71,7 @@ function openWordPopover(word, anchorEl, contextSentence, overrideMeaning) {
     currentPopoverWord = word;
     window._popoverContext = contextSentence || '';
     window._lastPopoverAiMeaning = overrideMeaning || '';
+    window._lastPopoverAiEnglish = '';
     window._lastPopoverAiPron = '';
 
     const info = typeof lookupWordInfo === 'function' ? lookupWordInfo(word) : null;
@@ -153,7 +154,7 @@ function addPopoverWordToSrs() {
     if (!currentPopoverWord || typeof srsAddWord !== 'function') return;
     const info = typeof lookupWordInfo === 'function' ? lookupWordInfo(currentPopoverWord) : null;
     const meaningText = window._lastPopoverAiMeaning || (info && info.traditional) || '';
-    const englishText = (info && info.english) || '';
+    const englishText = window._lastPopoverAiEnglish || (info && info.english) || '';
     const pronText = window._lastPopoverAiPron || (info && info.pronunciation) || '';
     srsAddWord(currentPopoverWord, {
         meaning: meaningText,
@@ -173,7 +174,7 @@ function addPopoverWordToVocabBank() {
     if (!currentPopoverWord || typeof addWordToVocabBank !== 'function') return;
     const info = typeof lookupWordInfo === 'function' ? lookupWordInfo(currentPopoverWord) : null;
     const meaningText = window._lastPopoverAiMeaning || (info && info.traditional) || '';
-    const englishText = (info && info.english) || '';
+    const englishText = window._lastPopoverAiEnglish || (info && info.english) || '';
     const pronText = window._lastPopoverAiPron || (info && info.pronunciation) || '';
     const remarkText = window._lastPopoverAiNote || (info && info.remark) || '';
     const inNews = !document.getElementById('news')?.classList.contains('hidden');
@@ -210,7 +211,7 @@ async function askAiForPopoverWord() {
     const ctx = (window._popoverContext || '').slice(0, 220);
     const prompt = `請解釋泰文詞語「${word}」${ctx ? `（出現於句子：${ctx}）` : ''}。
 輸出純 JSON（不要 markdown）：
-{"pron":"羅馬拼音","meaning":"簡明繁體中文/廣東話意思（15字內）","note":"語境用法或例句（繁體中文＋泰文，40字內）"}`;
+{"pron":"羅馬拼音","meaning":"簡明繁體中文/廣東話意思（15字內）","english":"concise English meaning (1-6 words)","note":"語境用法或例句（繁體中文＋泰文，40字內）"}`;
     try {
         let txt = await callAiText(prompt, 0.3);
         txt = txt.replace(/```json|```/g, '').trim();
@@ -218,14 +219,20 @@ async function askAiForPopoverWord() {
         const e = txt.lastIndexOf('}');
         const obj = JSON.parse(txt.slice(s, e + 1));
         window._lastPopoverAiMeaning = obj.meaning || '';
+        window._lastPopoverAiEnglish = String(obj.english || obj.en || '').trim();
         window._lastPopoverAiPron = obj.pron || '';
         window._lastPopoverAiNote = obj.note || '';
         if (typeof registerCustomVocab === 'function') {
-            registerCustomVocab(word, { meaning: obj.meaning, pron: obj.pron, category: '📖 閱讀點查' });
+            registerCustomVocab(word, {
+                meaning: obj.meaning,
+                english: window._lastPopoverAiEnglish,
+                pron: obj.pron,
+                category: '📖 閱讀點查'
+            });
         }
         document.getElementById('pop-word-pron').textContent = obj.pron || '';
         const meaningEl = document.getElementById('pop-word-meaning');
-        meaningEl.textContent = obj.meaning || '';
+        meaningEl.innerHTML = `${escHtml(obj.meaning || '')}${window._lastPopoverAiEnglish ? `<div class="text-xs font-medium text-slate-500 mt-0.5">${escHtml(window._lastPopoverAiEnglish)}</div>` : ''}`;
         meaningEl.className = 'text-sm font-bold text-slate-800 mt-1';
         extraEl.innerHTML = `<div class="text-xs text-slate-600 leading-relaxed">${escHtml(obj.note || '')}</div>`;
     } catch (err) {
