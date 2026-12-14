@@ -5385,5 +5385,6 @@ const vocabularyDataList = [
     {"thai":"ญัตติ","english":"motion, proposal","traditional":"動議；提案","pronunciation":"yát-dtì","category":"📰 新聞新字"},
     {"thai":"ปรับปรุงแล้ว","english":"updated, improved","traditional":"已更新","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"เพื่อให้","english":"in order to, so that","traditional":"為了使、以便","pronunciation":"peua hai","category":"🎓 CU-TFL 正式詞彙","remark":"正式目的連接詞，常用於學術或商務語境，展現邏輯層次"},
-    {"thai":"ยกตัวอย่างประกอบ","english":"give an example to illustrate","traditional":"舉例說明","pronunciation":"yok tuua yaang bpra gop","category":"🎓 CU-TFL 正式詞彙","remark":"口試高分要求：論點需附例證，此短語展現答辯結構完整性"}
+    {"thai":"ยกตัวอย่างประกอบ","english":"give an example to illustrate","traditional":"舉例說明","pronunciation":"yok tuua yaang bpra gop","category":"🎓 CU-TFL 正式詞彙","remark":"口試高分要求：論點需附例證，此短語展現答辯結構完整性"},
+    {"thai":"อิน","english":"","traditional":"投入、沉迷","pronunciation":"in","category":"🇹🇭 泰語拍檔潮語","remark":"從英文in嚟，指好投入某樣嘢，例如อินกับเพลง"}
 ];
