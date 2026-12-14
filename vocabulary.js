@@ -5400,5 +5400,16 @@ const vocabularyDataList = [
     {"thai":"อะ","english":"softening sentence-final particle","traditional":"呀、啊（語氣詞）","pronunciation":"a","category":"🇹🇭 泰語拍檔潮語","remark":"口語尾音，令句子聽起來更親切自然，好似廣東話嘅「呀」咁"},
     {"thai":"ทั้งสอง","english":"both of them","traditional":"兩樣野","pronunciation":"","category":"✨ 自訂新字"},
     {"thai":"ทั้งสองอย่าง","english":"both of these","traditional":"兩樣野都","pronunciation":"","category":"✨ 自訂新字"},
-    {"thai":"ปลื้มใจ","english":"touching, pleased, delighted","traditional":"感動, 欣慰","pronunciation":"","category":"✨ 自訂新字","remark":"同樣係解開心, 不過有被觸動到而開心既意思"}
+    {"thai":"ปลื้มใจ","english":"touching, pleased, delighted","traditional":"感動, 欣慰","pronunciation":"","category":"✨ 自訂新字","remark":"同樣係解開心, 不過有被觸動到而開心既意思"},
+    {"thai":"มาเลเซีย","english":"malaysia","traditional":"馬來西亞","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"หายสาบสูญ","english":"missing","traditional":"失蹤","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ปฏิบัติการ","english":"operation","traditional":"行動","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"กล่องดำ","english":"black box (flight recorder)","traditional":"黑盒（飛行記錄儀）","pronunciation":"klong dam","category":"📰 新聞新字"},
+    {"thai":"เบาะแส","english":"clue","traditional":"線索","pronunciation":"boae sae","category":"📰 新聞新字"},
+    {"thai":"ทีมสอบสวน","english":"investigation team","traditional":"調查小組","pronunciation":"thim sop suan","category":"📰 新聞新字"},
+    {"thai":"ซากเครื่องบิน","english":"aircraft wreckage","traditional":"飛機殘骸","pronunciation":"sak khrueng bin","category":"📰 新聞新字"},
+    {"thai":"ญาติผู้เสียชีวิต","english":"relatives of the deceased","traditional":"死者家屬","pronunciation":"yat phu sia chiwit","category":"📰 新聞新字"},
+    {"thai":"จุดประกาย","english":"spark; ignite","traditional":"點燃","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ความสงสัย","english":"doubt; question","traditional":"疑問","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ยืดเยื้อ","english":"protracted; drawn-out","traditional":"拖延","pronunciation":"","category":"📰 新聞新字"}
 ];
