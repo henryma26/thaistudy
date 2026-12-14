@@ -330,7 +330,13 @@ function saveBuddyChats() {
     // Keep last 40 messages per persona to stay well within localStorage quota
     const trimmed = {};
     Object.keys(buddyChats).forEach(pid => {
-        trimmed[pid] = (buddyChats[pid] || []).slice(-40);
+        trimmed[pid] = (buddyChats[pid] || []).slice(-40).map(m => {
+            if (m && m._polishing) {
+                const { _polishing, ...clean } = m;
+                return clean;
+            }
+            return m;
+        });
     });
     try { localStorage.setItem(BUDDY_CHATS_KEY, JSON.stringify(trimmed)); } catch (e) {}
 }
@@ -641,7 +647,7 @@ function renderChatMessages() {
     const msgs = buddyChats[p.id] || [];
     box.innerHTML = '';
 
-    msgs.forEach((m) => {
+    msgs.forEach((m, msgIdx) => {
         if (m.role === 'user') {
             const wrap = document.createElement('div');
             wrap.className = 'flex flex-col items-end space-y-1.5';
@@ -655,7 +661,14 @@ function renderChatMessages() {
                 ${m.typingMeta ? `<div class="text-[10px] ${formal ? 'text-indigo-200' : 'text-emerald-100'} mt-1 text-right">⌨️ ${m.typingMeta.cpm} 字/分 · ${m.typingMeta.thChars} 泰文字</div>` : ''}`;
             wrap.appendChild(bubble);
 
-            if (m.polish && (m.polish.natural_th || m.polish.tip_zh)) {
+            if (m._polishing) {
+                const pending = document.createElement('div');
+                pending.className = formal
+                    ? 'max-w-[85%] sm:max-w-xl bg-indigo-50 border border-indigo-200 rounded-2xl px-3.5 py-2 text-xs text-indigo-700 animate-pulse'
+                    : 'max-w-[85%] sm:max-w-xl bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2 text-xs text-amber-800 animate-pulse';
+                pending.textContent = formal ? '🎓 正在針對你呢一句生成 CU-TFL 考官點評…' : '✨ 正在針對你呢一句生成地道 LINE 寫法…';
+                wrap.appendChild(pending);
+            } else if (m.polish && (m.polish.natural_th || m.polish.tip_zh)) {
                 const coach = document.createElement('div');
                 coach.className = formal
                     ? 'max-w-[85%] sm:max-w-xl bg-indigo-50 border border-indigo-200 rounded-2xl px-3.5 py-2.5 text-xs text-slate-700 space-y-1'
@@ -671,6 +684,15 @@ function renderChatMessages() {
                     spk.textContent = '🔊';
                     spk.onclick = () => playThaiAudio(m.polish.natural_th);
                     row.appendChild(spk);
+
+                    const retryBtn = document.createElement('button');
+                    retryBtn.type = 'button';
+                    retryBtn.title = '只針對呢一句重新生成點評';
+                    retryBtn.className = 'ml-1.5 text-[11px] text-slate-400 hover:text-slate-700 transition';
+                    retryBtn.textContent = '🔄';
+                    retryBtn.onclick = () => repolishBuddyUserMessage(p.id, msgIdx);
+                    row.appendChild(retryBtn);
+
                     coach.appendChild(row);
                 }
                 if (m.polish.tip_zh) {
@@ -680,6 +702,15 @@ function renderChatMessages() {
                     coach.appendChild(tip);
                 }
                 wrap.appendChild(coach);
+            } else if (!(buddyBusy && msgIdx === msgs.length - 1)) {
+                const retryWrap = document.createElement('button');
+                retryWrap.type = 'button';
+                retryWrap.className = formal
+                    ? 'text-[11px] font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50/80 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1 rounded-xl transition'
+                    : 'text-[11px] font-bold text-amber-700 hover:text-amber-900 bg-amber-50/80 hover:bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-xl transition';
+                retryWrap.textContent = formal ? '🎓 補生成呢句考官點評' : '✨ 補生成呢句地道寫法';
+                retryWrap.onclick = () => repolishBuddyUserMessage(p.id, msgIdx);
+                wrap.appendChild(retryWrap);
             }
             box.appendChild(wrap);
         } else {
@@ -820,6 +851,172 @@ function renderChatMessages() {
     }
 }
 
+function extractJsonObjectFromText(rawText) {
+    const cleaned = String(rawText || '').replace(/```json|```/gi, '').trim();
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start === -1 || end === -1 || end <= start) {
+        throw new Error('AI 回覆格式異常，請再試一次。');
+    }
+    return JSON.parse(cleaned.slice(start, end + 1));
+}
+
+function looseNormalizeThaiForMatch(str) {
+    return String(str || '')
+        .replace(/[\s,.!?！？。，、…~～"'“”‘’「」『』()（）\[\]{}:：;；\-—–_\/\\]+/g, '')
+        .toLowerCase();
+}
+
+function extractNormalizedPolish(obj) {
+    if (!obj || typeof obj !== 'object') return null;
+    const raw = (obj.user_polish && typeof obj.user_polish === 'object')
+        ? obj.user_polish
+        : (obj.userPolish && typeof obj.userPolish === 'object')
+            ? obj.userPolish
+            : (obj.polish && typeof obj.polish === 'object')
+                ? obj.polish
+                : obj;
+    if (!raw || typeof raw !== 'object') return null;
+
+    const target_th = String(raw.target_th || raw.original_th || raw.user_th || raw.reviewed_th || '').trim();
+    const natural_th = String(raw.natural_th || raw.naturalTh || raw.rewrite_th || raw.natural || '').trim();
+    const tip_zh = String(raw.tip_zh || raw.tipZh || raw.feedback_zh || raw.explanation_zh || raw.tip || '').trim();
+
+    if (!natural_th && !tip_zh) return null;
+    return { target_th, natural_th, tip_zh };
+}
+
+function isPolishMissingOrStale(polish, latestText, priorUserMsgs) {
+    if (!polish || (!polish.natural_th && !polish.tip_zh)) {
+        return { stale: true, reason: 'missing' };
+    }
+    const latestNorm = looseNormalizeThaiForMatch(latestText);
+    const priors = Array.isArray(priorUserMsgs) ? priorUserMsgs : [];
+
+    // 1. Check if the LLM echoed an earlier user message in target_th instead of the latest message
+    if (polish.target_th && latestNorm) {
+        const targetNorm = looseNormalizeThaiForMatch(polish.target_th);
+        const matchesLatest = Boolean(
+            targetNorm
+            && (targetNorm === latestNorm || targetNorm.includes(latestNorm) || latestNorm.includes(targetNorm))
+        );
+        if (targetNorm && !matchesLatest) {
+            const matchedEarlier = priors.some(pm => {
+                const pNorm = looseNormalizeThaiForMatch(pm && pm.th);
+                if (!pNorm || pNorm === latestNorm) return false;
+                return targetNorm === pNorm
+                    || (pNorm.length >= 4 && (targetNorm.includes(pNorm) || pNorm.includes(targetNorm)));
+            });
+            if (matchedEarlier) {
+                return { stale: true, reason: 'wrong_turn_target' };
+            }
+        }
+    }
+
+    // 2. Check if the LLM duplicated the immediately previous user turn's polish when the user typed a different message
+    const prevUser = priors.length ? priors[priors.length - 1] : null;
+    if (prevUser && prevUser.polish && looseNormalizeThaiForMatch(prevUser.th) !== latestNorm) {
+        const prevNat = looseNormalizeThaiForMatch(prevUser.polish.natural_th);
+        const curNat = looseNormalizeThaiForMatch(polish.natural_th);
+        const prevTip = looseNormalizeThaiForMatch(prevUser.polish.tip_zh);
+        const curTip = looseNormalizeThaiForMatch(polish.tip_zh);
+        if (curNat && prevNat && curNat === prevNat) {
+            return { stale: true, reason: 'duplicate_prev_natural' };
+        }
+        if (curTip && prevTip && curTip === prevTip) {
+            return { stale: true, reason: 'duplicate_prev_tip' };
+        }
+    }
+
+    return { stale: false, reason: '' };
+}
+
+async function fetchFocusedUserPolish(latestText, persona, apiKey) {
+    const formal = isFormalPersona(persona);
+    const systemPrompt = formal
+        ? 'You are a Chulalongkorn University CU-TFL Thai examiner. Review ONLY the single Thai sentence provided by the user. Respond in PURE JSON only (no markdown fences).'
+        : 'You are a native Bangkok Thai language coach helping a Hong Kong Cantonese speaker text naturally on LINE. Review ONLY the single message provided by the user. Respond in PURE JSON only (no markdown fences).';
+
+    const userPrompt = formal
+        ? `Review ONLY this exact Thai sentence written by Henry:
+"""
+${latestText}
+"""
+
+Return PURE JSON:
+{
+  "natural_th": "<Rewrite ONLY the sentence above into crisp, formal, high-scoring CU-TFL Advanced/Superior Thai (fix any spelling/tone/grammar issues and upgrade casual phrasing)>",
+  "tip_zh": "<2 concise Cantonese sentences reviewing ONLY the sentence above: estimate CU-TFL band (e.g. 預估：Intermediate High / Advanced / Superior), point out register/grammar/spelling issues, and give 1 concrete tip>"
+}`
+        : `Review ONLY this exact message written by Henry:
+"""
+${latestText}
+"""
+
+Return PURE JSON:
+{
+  "natural_th": "<How a real Bangkok Thai local would naturally text ONLY the message above on LINE (even if it is already good or short, give the most natural LINE-style Thai phrasing)>",
+  "tip_zh": "<1-2 concise, friendly Cantonese sentences reviewing ONLY the message above: fix any spelling/tone-mark/grammar or textbook phrasing, and note what he did well>"
+}`;
+
+    const res = await fetch('https://api.deepseek.com/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+        body: JSON.stringify({
+            model: 'deepseek-flash',
+            messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: userPrompt }
+            ],
+            temperature: formal ? 0.3 : 0.5,
+            thinking: { type: 'disabled' }
+        })
+    });
+    if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error?.message || `DeepSeek HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    const rawText = data.choices?.[0]?.message?.content || data.choices?.[0]?.message?.reasoning_content || '';
+    const obj = extractJsonObjectFromText(rawText);
+    const normalized = extractNormalizedPolish(obj);
+    if (!normalized) return null;
+    return {
+        natural_th: normalized.natural_th,
+        tip_zh: normalized.tip_zh
+    };
+}
+
+async function repolishBuddyUserMessage(personaId, msgIndex) {
+    const msgs = buddyChats[personaId];
+    const targetMsg = msgs && msgs[msgIndex];
+    if (!targetMsg || targetMsg.role !== 'user' || targetMsg._polishing) return;
+
+    const apiKey = readDeepSeekKey();
+    if (!apiKey) {
+        document.getElementById('buddy-key-banner')?.classList.remove('hidden');
+        document.getElementById('buddy-key-input')?.focus();
+        return;
+    }
+
+    const persona = buddyPersonas.find(item => item.id === personaId) || getActivePersona();
+    targetMsg._polishing = true;
+    renderChatMessages();
+
+    try {
+        const focused = await fetchFocusedUserPolish(targetMsg.th, persona, apiKey);
+        if (focused) {
+            targetMsg.polish = focused;
+        }
+    } catch (err) {
+        console.warn('Focused repolish failed:', err);
+    } finally {
+        delete targetMsg._polishing;
+        saveBuddyChats();
+        renderChatMessages();
+    }
+}
+
 async function sendBuddyMessage(event) {
     if (event) event.preventDefault();
     if (buddyBusy) return;
@@ -839,6 +1036,9 @@ async function sendBuddyMessage(event) {
 
     const p = getActivePersona();
     if (!buddyChats[p.id]) buddyChats[p.id] = [];
+    const priorMsgs = buddyChats[p.id].slice(-10);
+    const priorUserMsgs = buddyChats[p.id].filter(m => m.role === 'user').slice(-6);
+
     const userMsgObj = { role: 'user', th: text, typingMeta, polish: null, ts: Date.now() };
     buddyChats[p.id].push(userMsgObj);
     saveBuddyChats();
@@ -864,10 +1064,12 @@ async function sendBuddyMessage(event) {
         high: 'Text like a super trendy Bangkok local / Thai social media native on LINE: rich in authentic 2025-2026 Thai slangs, Gen-Z expressions, playful particles (เว่อร์, ฉ่ำ, จึ้ง, ตัวแม่, อ่อม, แกง, สู้ชีวิต, ช็อตฟีล, ทำถึง, นอยด์), memes, and Bangkok cultural references.'
     };
 
-    const recentHistory = buddyChats[p.id].slice(-12).map(m => `${m.role === 'assistant' ? p.name : 'Henry (Candidate)'}: ${m.th}`).join('\n');
+    const priorHistory = priorMsgs.length
+        ? priorMsgs.map((m, idx) => `[Earlier #${idx + 1}] ${m.role === 'assistant' ? p.name : 'Henry (already reviewed)'}: ${m.th}`).join('\n')
+        : '(Start of conversation)';
     const userTurnCount = buddyChats[p.id].filter(m => m.role === 'user').length;
 
-    const prompt = formal
+    const systemPrompt = formal
         ? `You are simulating an official Chulalongkorn University Thai as a Foreign Language (CU-TFL) Oral Proficiency Interview examiner conducting a realistic formal Thai speaking/chat exam with Henry (a Hong Kong Cantonese speaker preparing for CU-TFL Advanced/Superior and Thailand business).
 
 Your Examiner Persona:
@@ -876,7 +1078,6 @@ Your Examiner Persona:
 - Register & Tone: ${slangInstructions.formal}
 - Exam Focus: ${p.interests}
 - Extra Guidelines: ${p.customNote || ''}
-- Current candidate turn number: ${userTurnCount}
 
 Exam Progression Guideline:
 - Turn 1–2: Warm-up, background, personal/work description (Intermediate -> Advanced).
@@ -884,23 +1085,10 @@ Exam Progression Guideline:
 - Turn 5+: Abstract social/economic/technology/policy analysis, polite counter-argument probing, and synthesis (Advanced -> Superior).
 - If the candidate asks for an overall evaluation/score, provide a structured formal closing remark in Thai AND a thorough Cantonese assessment in user_polish.tip_zh.
 
-Conversation transcript so far:
-${recentHistory}
-
-Respond in PURE JSON (no markdown fences, no extra text) with this exact structure:
-{
-  "reply_th": "<2-4 sentences of authentic, dignified, polite formal CU-TFL examiner Thai: briefly acknowledge the candidate's point professionally, then ask ONE clear, progressive follow-up or probing question in formal Thai (zero slang, zero casual contractions like มั้ย/ป่ะ/จ้า).>",
-  "reply_zh": "<Accurate Traditional Chinese translation of reply_th>",
-  "slangs": [
-    {"th":"<formal Thai vocabulary word, academic phrase, or high-scoring discourse connector actually used in reply_th>","pron":"<romanization>","zh":"<concise Traditional Chinese/Cantonese meaning>","vibe":"<short CU-TFL formal usage tip in Cantonese>"}
-  ],
-  "user_polish": {
-    "natural_th": "<Rewrite what Henry just wrote into crisp, formal, high-scoring CU-TFL Advanced/Superior Thai (upgrade any overly casual words, fix grammar/tone marks, and add formal connectors where appropriate)>",
-    "tip_zh": "<2 concise Cantonese sentences: state an estimated CU-TFL band for this turn (e.g. 預估：Intermediate High / Advanced / Superior), point out any informal register slips, grammar or spelling issues, and give 1 concrete tip to score higher>"
-  },
-  "quick_replies": ["<1 concise formal CU-TFL Thai answer starter Henry can study/type next>", "<1 alternative formal CU-TFL Thai perspective starter>"]
-}
-Keep "slangs" to 1-3 high-value formal Thai terms/connectors actually present in reply_th.`
+CRITICAL RULE FOR "user_polish":
+- "user_polish" MUST evaluate and rewrite ONLY Henry's LATEST message (Turn #${userTurnCount}).
+- NEVER critique, repeat, or refer back to mistakes from EARLIER turns in the background history — those earlier turns were already reviewed.
+- Always output PURE JSON only (no markdown fences, no extra prose).`
         : `You are roleplaying an authentic native Thai person texting with Henry (a Hong Kong Cantonese speaker who wants to learn natural spoken Thai, Thai culture, latest Thai slangs/trends, and improve his Thai typing speed).
 
 Your Persona:
@@ -911,23 +1099,60 @@ Your Persona:
 - Interests & Local Culture: ${p.interests}
 - Extra Personality: ${p.customNote || ''}
 
-Recent LINE chat conversation:
-${recentHistory}
+CRITICAL RULE FOR "user_polish":
+- "user_polish" MUST rewrite and give Cantonese feedback ONLY on Henry's LATEST message (Turn #${userTurnCount}).
+- NEVER critique, repeat, or explain mistakes from EARLIER turns in the background history — those earlier turns were already reviewed.
+- Always output PURE JSON only (no markdown fences, no extra prose).`;
 
-Respond in PURE JSON (no markdown fences, no extra text) with this exact structure:
+    const userPrompt = formal
+        ? `=== EARLIER CONVERSATION CONTEXT (ALREADY REVIEWED — DO NOT CRITIQUE OR REWRITE ANY MESSAGE FROM HERE) ===
+${priorHistory}
+
+=== HENRY'S LATEST MESSAGE (Turn #${userTurnCount} — REPLY TO THIS & POLISH ONLY THIS MESSAGE) ===
+"""
+${text}
+"""
+
+Respond in PURE JSON with this EXACT key order ("user_polish" FIRST):
 {
-  "reply_th": "<2-4 lively, authentic Thai sentences texting back like a real Thai local on LINE; react naturally to what Henry said, share local Thai culture/trend tidbits when relevant, and ask an engaging casual follow-up question so he keeps typing Thai!>",
+  "user_polish": {
+    "target_th": "<Copy Henry's LATEST message above verbatim>",
+    "natural_th": "<Rewrite ONLY Henry's LATEST message above into crisp, formal, high-scoring CU-TFL Advanced/Superior Thai (upgrade any overly casual words, fix grammar/tone marks, and add formal connectors where appropriate)>",
+    "tip_zh": "<2 concise Cantonese sentences reviewing ONLY Henry's LATEST message above: state an estimated CU-TFL band for this turn (e.g. 預估：Intermediate High / Advanced / Superior), point out any informal register slips, grammar or spelling issues in THIS latest message, and give 1 concrete tip to score higher>"
+  },
+  "reply_th": "<2-4 sentences of authentic, dignified, polite formal CU-TFL examiner Thai reacting to Henry's LATEST message, then asking ONE clear, progressive follow-up or probing question in formal Thai (zero slang, zero casual contractions like มั้ย/ป่ะ/จ้า).>",
+  "reply_zh": "<Accurate Traditional Chinese translation of reply_th>",
+  "slangs": [
+    {"th":"<formal Thai vocabulary word, academic phrase, or high-scoring discourse connector actually used in reply_th>","pron":"<romanization>","zh":"<concise Traditional Chinese/Cantonese meaning>","vibe":"<short CU-TFL formal usage tip in Cantonese>"}
+  ],
+  "quick_replies": ["<1 concise formal CU-TFL Thai answer starter Henry can study/type next>", "<1 alternative formal CU-TFL Thai perspective starter>"]
+}
+Keep "slangs" to 1-3 high-value formal Thai terms/connectors actually present in reply_th.`
+        : `=== EARLIER LINE CHAT CONTEXT (ALREADY REVIEWED — DO NOT CRITIQUE OR REWRITE ANY MESSAGE FROM HERE) ===
+${priorHistory}
+
+=== HENRY'S LATEST MESSAGE (Turn #${userTurnCount} — REPLY TO THIS & POLISH ONLY THIS MESSAGE) ===
+"""
+${text}
+"""
+
+Respond in PURE JSON with this EXACT key order ("user_polish" FIRST):
+{
+  "user_polish": {
+    "target_th": "<Copy Henry's LATEST message above verbatim>",
+    "natural_th": "<How a real Thai local would casually text ONLY Henry's LATEST message above on LINE (even if his latest message was short or already good, offer the most natural LINE-style Thai phrasing for THIS latest message)>",
+    "tip_zh": "<1-2 concise, friendly Cantonese sentences reviewing ONLY Henry's LATEST message above: fix any spelling/tone-mark typo or textbook phrasing in THIS latest message, and praise what he did well>"
+  },
+  "reply_th": "<2-4 lively, authentic Thai sentences texting back like a real Thai local on LINE; react naturally to Henry's LATEST message, share local Thai culture/trend tidbits when relevant, and ask an engaging casual follow-up question so he keeps typing Thai!>",
   "reply_zh": "<Natural Hong Kong Cantonese / Traditional Chinese translation of reply_th>",
   "slangs": [
     {"th":"<slang or colloquial Thai word/phrase you used in reply_th>","pron":"<romanization>","zh":"<concise Cantonese/Traditional Chinese meaning>","vibe":"<short usage note/cultural vibe in Cantonese>"}
   ],
-  "user_polish": {
-    "natural_th": "<How a real Thai local would casually text what Henry just wrote (even if his Thai was already good, offer an even more natural LINE-style phrasing)>",
-    "tip_zh": "<1-2 concise, friendly Cantonese sentences: fix any spelling/tone-mark typo or textbook phrasing, and praise what he did well>"
-  },
   "quick_replies": ["<1 short natural casual Thai reply Henry could type next>", "<1 alternative casual Thai reply>"]
 }
 Keep "slangs" to 1-3 items actually present in reply_th.`;
+
+    let needsFocusedPolishFallback = false;
 
     try {
         const res = await fetch('https://api.deepseek.com/chat/completions', {
@@ -935,8 +1160,11 @@ Keep "slangs" to 1-3 items actually present in reply_th.`;
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
             body: JSON.stringify({
                 model: 'deepseek-flash',
-                messages: [{ role: 'user', content: prompt }],
-                temperature: formal ? 0.45 : 0.78,
+                messages: [
+                    { role: 'system', content: systemPrompt },
+                    { role: 'user', content: userPrompt }
+                ],
+                temperature: formal ? 0.45 : 0.72,
                 thinking: { type: 'disabled' }
             })
         });
@@ -945,15 +1173,23 @@ Keep "slangs" to 1-3 items actually present in reply_th.`;
             throw new Error(errData.error?.message || `DeepSeek HTTP ${res.status}`);
         }
         const data = await res.json();
-        let rawText = data.choices?.[0]?.message?.content || data.choices?.[0]?.message?.reasoning_content || '';
-        rawText = rawText.replace(/```json|```/g, '').trim();
-        const obj = JSON.parse(rawText.slice(rawText.indexOf('{'), rawText.lastIndexOf('}') + 1));
+        const rawText = data.choices?.[0]?.message?.content || data.choices?.[0]?.message?.reasoning_content || '';
+        const obj = extractJsonObjectFromText(rawText);
 
         loading.remove();
 
-        if (obj.user_polish) {
-            userMsgObj.polish = obj.user_polish;
+        const parsedPolish = extractNormalizedPolish(obj);
+        const polishCheck = isPolishMissingOrStale(parsedPolish, text, priorUserMsgs);
+        if (!polishCheck.stale && parsedPolish) {
+            userMsgObj.polish = {
+                natural_th: parsedPolish.natural_th,
+                tip_zh: parsedPolish.tip_zh
+            };
+        } else {
+            needsFocusedPolishFallback = true;
+            userMsgObj._polishing = true;
         }
+
         const aiMsg = {
             role: 'assistant',
             th: obj.reply_th || (formal ? 'ขอบคุณสำหรับคำตอบครับ ขอเชิญอธิบายรายละเอียดเพิ่มเติมในประเด็นดังกล่าวด้วยครับ' : 'โอเคเลยจ้า เล่าต่อสิ!'),
@@ -970,14 +1206,36 @@ Keep "slangs" to 1-3 items actually present in reply_th.`;
         if (document.getElementById('buddy-autoplay')?.checked) {
             playThaiAudio(aiMsg.th);
         }
+
+        // Layer 2 safety net: if the main reply omitted user_polish or drifted to an earlier turn,
+        // run an isolated single-sentence polish call with ZERO prior chat history.
+        if (needsFocusedPolishFallback) {
+            fetchFocusedUserPolish(text, p, apiKey)
+                .then(focused => {
+                    if (focused) {
+                        userMsgObj.polish = focused;
+                    }
+                })
+                .catch(err => {
+                    console.warn('Focused polish fallback failed:', err);
+                })
+                .finally(() => {
+                    delete userMsgObj._polishing;
+                    saveBuddyChats();
+                    renderChatMessages();
+                });
+        }
     } catch (err) {
         loading.remove();
         buddyChats[p.id].pop();
         saveBuddyChats();
+        renderChatMessages();
+        if (input && !input.value) input.value = text;
         const errDiv = document.createElement('div');
         errDiv.className = 'text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-2xl p-3';
         errDiv.textContent = `❌ 傳送失敗：${err.message}`;
         box.appendChild(errDiv);
+        box.scrollTop = box.scrollHeight;
     } finally {
         buddyBusy = false;
         if (sendBtn) sendBtn.disabled = false;
