@@ -5448,5 +5448,8 @@ const vocabularyDataList = [
     {"thai":"ครั้งสุดท้าย","english":"last time","traditional":"最後一次","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"ในการ","english":"in; in the matter of","traditional":"在於","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"หน่วย","english":"unit","traditional":"單位","pronunciation":"","category":"📰 新聞新字"},
-    {"thai":"ทางอากาศ","english":"by air; aerial","traditional":"空中","pronunciation":"","category":"📰 新聞新字"}
+    {"thai":"ทางอากาศ","english":"by air; aerial","traditional":"空中","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"เกร็ง","english":"tense; nervous","traditional":"緊張","pronunciation":"","category":"🇹🇭 泰語拍檔潮語"},
+    {"thai":"ไงคะ","english":"question particle (female)","traditional":"㗎／嘅（疑問語氣詞，女性用）","pronunciation":"ngai kha","category":"🇹🇭 泰語拍檔潮語","remark":"女性專用嘅疑問語氣詞，令提問聽起來溫柔又自然。"},
+    {"thai":"น้ำแข็งไส","english":"shaved ice","traditional":"刨冰","pronunciation":"nam khaeng sai","category":"🇹🇭 泰語拍檔潮語","remark":"泰國夏日消暑小食，好地道"}
 ];
