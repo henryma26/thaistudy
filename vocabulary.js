@@ -5488,5 +5488,8 @@ const vocabularyDataList = [
     {"thai":"รุนแรง","english":"severe; violent","traditional":"猛烈","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"ผลิต","english":"to produce; manufacture","traditional":"生產","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"วัตถุระเบิด","english":"explosive","traditional":"炸藥","pronunciation":"","category":"📰 新聞新字"},
-    {"thai":"เซอร์เบีย","english":"Serbia","traditional":"塞爾維亞","pronunciation":"","category":"📰 新聞新字"}
+    {"thai":"เซอร์เบีย","english":"Serbia","traditional":"塞爾維亞","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ถูกหลอก","english":"be deceived","traditional":"被騙","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ชนแก้ว","english":"clink glasses; cheers","traditional":"碰杯／乾杯，最標準。แก้ว = 杯。例：ชนแก้วกัน!（大家碰杯啦！）","pronunciation":"chon kɛ̂eo","category":"💬 AI 對話新字"},
+    {"thai":"โอลิมปิค","english":"olympics","traditional":"奧運","pronunciation":"","category":"✨ 自訂新字"}
 ];
