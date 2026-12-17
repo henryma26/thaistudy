@@ -5491,5 +5491,12 @@ const vocabularyDataList = [
     {"thai":"เซอร์เบีย","english":"Serbia","traditional":"塞爾維亞","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"ถูกหลอก","english":"be deceived","traditional":"被騙","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"ชนแก้ว","english":"clink glasses; cheers","traditional":"碰杯／乾杯，最標準。แก้ว = 杯。例：ชนแก้วกัน!（大家碰杯啦！）","pronunciation":"chon kɛ̂eo","category":"💬 AI 對話新字"},
-    {"thai":"โอลิมปิค","english":"olympics","traditional":"奧運","pronunciation":"","category":"✨ 自訂新字"}
+    {"thai":"โอลิมปิค","english":"olympics","traditional":"奧運","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"เสาไฟ","english":"lamp post","traditional":"電燈柱","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"รถชนเสาไฟ","english":"car hit a lamppost","traditional":"「架車撞到電燈柱」","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"รถ","english":"car; vehicle","traditional":"車；名詞，做主語","pronunciation":"rót","category":"💬 AI 對話新字"},
+    {"thai":"ถูกรถชน","english":"hit by a car","traditional":"被車撞","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"เย็นลง","english":"get cooler","traditional":"轉涼, 變凍","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"ปิดถนน","english":"close a road","traditional":"封路","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"เฉดสี","english":"shade of color","traditional":"色調, 色深淺","pronunciation":"","category":"✨ 自訂新字"}
 ];
