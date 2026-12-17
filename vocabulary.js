@@ -5498,5 +5498,9 @@ const vocabularyDataList = [
     {"thai":"ถูกรถชน","english":"hit by a car","traditional":"被車撞","pronunciation":"","category":"💬 AI 對話新字"},
     {"thai":"เย็นลง","english":"get cooler","traditional":"轉涼, 變凍","pronunciation":"","category":"✨ 自訂新字"},
     {"thai":"ปิดถนน","english":"close a road","traditional":"封路","pronunciation":"","category":"✨ 自訂新字"},
-    {"thai":"เฉดสี","english":"shade of color","traditional":"色調, 色深淺","pronunciation":"","category":"✨ 自訂新字"}
+    {"thai":"เฉดสี","english":"shade of color","traditional":"色調, 色深淺","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"ถวายพระเพลิงพระบรมศพ","english":"royal cremation","traditional":"火葬","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"พระราชพิธี","english":"royal ceremony","traditional":"皇家典禮","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ขอแค่","english":"just want; as long as","traditional":"「只要……就夠／淨係求……」","pronunciation":"khɔ̌ɔ khɛ̂ɛ","category":"💬 AI 對話新字"},
+    {"thai":"ไม่เคย","english":"never; have never","traditional":"從來沒有, 從來不","pronunciation":"","category":"💬 AI 對話新字","remark":"常搭配 มาก่อน 一起用"}
 ];
