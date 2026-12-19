@@ -5502,5 +5502,9 @@ const vocabularyDataList = [
     {"thai":"ถวายพระเพลิงพระบรมศพ","english":"royal cremation","traditional":"火葬","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"พระราชพิธี","english":"royal ceremony","traditional":"皇家典禮","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"ขอแค่","english":"just want; as long as","traditional":"「只要……就夠／淨係求……」","pronunciation":"khɔ̌ɔ khɛ̂ɛ","category":"💬 AI 對話新字"},
-    {"thai":"ไม่เคย","english":"never; have never","traditional":"從來沒有, 從來不","pronunciation":"","category":"💬 AI 對話新字","remark":"常搭配 มาก่อน 一起用"}
+    {"thai":"ไม่เคย","english":"never; have never","traditional":"從來沒有, 從來不","pronunciation":"","category":"💬 AI 對話新字","remark":"常搭配 มาก่อน 一起用"},
+    {"thai":"ฉัน","english":"I (subject)","traditional":"我；主語","pronunciation":"chan","category":"💬 AI 對話新字"},
+    {"thai":"แต่ละ","english":"each; every","traditional":"每一、每個；限定詞，修飾「วัน」","pronunciation":"tae-la","category":"💬 AI 對話新字"},
+    {"thai":"แต่ละวัน","english":"each day","traditional":"每一日","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"หรอ","english":"really? (confirming particle)","traditional":"呀？係咪？；句尾疑問語氣詞，口語用，帶少少「真係咩？」嘅確認感","pronunciation":"rǒe","category":"💬 AI 對話新字"}
 ];
