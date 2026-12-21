@@ -247,7 +247,7 @@ const vocabularyDataList = [
     {"thai":"จากการ","english":"from act","traditional":"由XX行為…做成","pronunciation":"","category":"生字庫"},
     {"thai":"หายไป","english":"disappear","traditional":"消失","pronunciation":"","category":"生字庫"},
     {"thai":"การลงทุน","english":"investment","traditional":"投資","pronunciation":"","category":"生字庫"},
-    {"thai":"ยังไม่ทัน","english":"too late","traditional":"來不及","pronunciation":"","category":"生字庫"},
+    {"thai":"ยังไม่ทัน","english":"too late","traditional":"來不及","pronunciation":"","category":"生字庫","remark":"通常後面搭配 ก็黎用"},
     {"thai":"ไอ้","english":"calling someone but not in a good manner","traditional":"不禮貌稱呼","pronunciation":"","category":"生字庫"},
     {"thai":"แจ้งตำรวจ","english":"call the police","traditional":"報警","pronunciation":"","category":"生字庫"},
     {"thai":"ภาพ","english":"picture, screen","traditional":"照片, 畫面","pronunciation":"","category":"生字庫"},
@@ -5560,5 +5560,8 @@ const vocabularyDataList = [
     {"thai":"หลายร้อยราย","english":"hundreds of people","traditional":"數百名","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"สมาชิกสภานิติบัญญัติ","english":"legislative council member","traditional":"立法會議員","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"ประชาชนทั่วไป","english":"general public","traditional":"普通市民","pronunciation":"","category":"📰 新聞新字"},
-    {"thai":"ภายใต้","english":"under; according to","traditional":"根據","pronunciation":"","category":"📰 新聞新字"}
+    {"thai":"ภายใต้","english":"under; according to","traditional":"根據","pronunciation":"","category":"📰 新聞新字"},
+    {"thai":"ลงมติ","english":"vote; pass a resolution","traditional":"投票表決","pronunciation":"","category":"生字庫"},
+    {"thai":"คุณภาพอากาศ","english":"air quality","traditional":"空氣質素","pronunciation":"","category":"生字庫"},
+    {"thai":"ยังไม่เคย","english":"still never have","traditional":"仍然未曾","pronunciation":"","category":"💬 AI 對話新字"}
 ];
