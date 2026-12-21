@@ -1114,27 +1114,20 @@ function clearSpeakingHistory() {
 
 // --- 11. ACTIVE RECALL PRACTICE QUIZ LOGIC ---
 
-let currentQuizType = ""; // 'consonant', 'vocab', 'tone'
+let currentQuizType = "vocab";
 let quizQuestions = [];
 let currentQuestionIndex = 0;
 let quizScore = 0;
 let answeredCurrent = false;
 
-function startQuiz(type) {
-    currentQuizType = type;
+function startQuiz() {
+    currentQuizType = 'vocab';
     quizScore = 0;
     currentQuestionIndex = 0;
     quizQuestions = [];
     answeredCurrent = false;
 
-    // Generate 10 random questions based on type
-    if (type === 'consonant') {
-        generateConsonantQuestions();
-    } else if (type === 'vocab') {
-        generateVocabQuestions();
-    } else if (type === 'tone') {
-        generateToneQuestions();
-    }
+    generateVocabQuestions();
 
     // Toggle views
     document.getElementById('quiz-selection').classList.add('hidden');
@@ -1142,27 +1135,6 @@ function startQuiz(type) {
     document.getElementById('quiz-container').classList.remove('hidden');
 
     showQuestion();
-}
-
-function generateConsonantQuestions() {
-    if (typeof thaiData === 'undefined' || !thaiData.consonants) return;
-    // Shuffle consonants
-    const shuffled = [...thaiData.consonants].sort(() => 0.5 - Math.random());
-    // Take 10
-    quizQuestions = shuffled.slice(0, 10).map(c => {
-        const classChinese = c.class === 'mid' ? '中輔音 (Mid)' : c.class === 'high' ? '高輔音 (High)' : '低輔音 (Low)';
-        return {
-            type: "consonant",
-            target: c.char,
-            pronunciation: c.name,
-            thaiName: c.thaiName,
-            meaning: c.meaning,
-            question: `輔音字母 <span class="font-bold text-rose-600 font-mono">${c.char}</span> (${c.thaiName} - ${c.name}) 屬於哪一個聲母類別？`,
-            correctAnswer: classChinese,
-            choices: ['中輔音 (Mid)', '高輔音 (High)', '低輔音 (Low)'],
-            explanation: `${c.char} 代表 ${c.meaning} (${c.name})，它是 ${classChinese}。`
-        };
-    });
 }
 
 function shuffleQuizArray(list) {
@@ -1303,126 +1275,6 @@ function generateVocabQuestions() {
     });
 }
 
-function generateToneQuestions() {
-    const toneChoices = ['Mid Tone (中音 —)', 'Low Tone (低音 \\)', 'Falling Tone (落音 ^)', 'High Tone (高音 /)', 'Rising Tone (升音 /)'];
-    
-    // Create 10 scenarios
-    const midConsonants = ["ก", "จ", "ด", "ต", "บ", "ป", "อ"];
-    const highConsonants = ["ข", "ฉ", "ถ", "ผ", "ฝ", "ส", "ห"];
-    const lowConsonants = ["ค", "ง", "ช", "ซ", "ท", "น", "พ", "ม", "ย", "ร", "ล", "ว"];
-
-    for (let i = 0; i < 10; i++) {
-        // Randomly choose class, mark, vowel, coda
-        const randClass = ['mid', 'high', 'low'][Math.floor(Math.random() * 3)];
-        let cons = "อ";
-        let consClassText = "中輔音";
-        if (randClass === 'mid') { cons = midConsonants[Math.floor(Math.random() * midConsonants.length)]; consClassText = "中輔音"; }
-        else if (randClass === 'high') { cons = highConsonants[Math.floor(Math.random() * highConsonants.length)]; consClassText = "高輔音"; }
-        else { cons = lowConsonants[Math.floor(Math.random() * lowConsonants.length)]; consClassText = "低輔音"; }
-
-        // Randomly choose mark or no mark
-        const hasMark = Math.random() > 0.5;
-        let mark = "none";
-        let markText = "無聲調符號";
-        if (hasMark) {
-            mark = ['ek', 'tho'][Math.floor(Math.random() * 2)]; // mid & high can use ek/tho, low can too
-            if (randClass === 'mid' && Math.random() > 0.7) {
-                mark = ['tri', 'jattawa'][Math.floor(Math.random() * 2)];
-            }
-            const markNames = { 'ek': 'Mai Ek ่', 'tho': 'Mai Tho ้', 'tri': 'Mai Tri ๊', 'jattawa': 'Mai Jattawa ๋' };
-            markText = "含有 " + markNames[mark];
-        }
-
-        const vowel = ['short', 'long'][Math.floor(Math.random() * 2)];
-        const vowelText = vowel === 'short' ? '短元音' : '長元音';
-
-        // Coda: open, live, dead
-        let coda = 'none';
-        let codaText = "無尾音 (開音節)";
-        if (mark === 'none') {
-            coda = ['none', 'live', 'dead'][Math.floor(Math.random() * 3)];
-            codaText = coda === 'none' ? `無尾音` : coda === 'live' ? '活尾音 (如 -n, -m)' : '死尾音 (如 -p, -t, -k)';
-        }
-
-        // Calculate answer
-        const result = calculateToneInternal(randClass, cons, vowel, coda, mark);
-        
-        quizQuestions.push({
-            type: "tone",
-            target: cons + (mark === 'ek' ? '่' : mark === 'tho' ? '้' : mark === 'tri' ? '๊' : mark === 'jattawa' ? '๋' : ''),
-            question: `<div class="space-y-2 text-left bg-slate-50 p-4 rounded-xl border border-slate-100 max-w-sm mx-auto">
-                        <div>輔音：<strong class="text-rose-600 font-mono">${cons}</strong> (${consClassText})</div>
-                        <div>元音：<strong>${vowelText}</strong></div>
-                        <div>尾音：<strong>${codaText}</strong></div>
-                        <div>符號：<strong>${markText}</strong></div>
-                       </div>
-                       <p class="text-base mt-4">請問這個拼讀組合，最終發音是什麼聲調？</p>`,
-            correctAnswer: result.tone,
-            choices: toneChoices,
-            explanation: `根據聲調規則：<br>` + result.steps.join('<br>')
-        });
-    }
-}
-
-// Internal pure function to calculate tone for quiz generation
-function calculateToneInternal(cls, consonant, vowel, coda, mark) {
-    let steps = [];
-    let tone = "Unknown";
-    
-    steps.push(`1. 輔音類別：${cls === 'mid' ? '中輔音' : cls === 'high' ? '高輔音' : '低輔音'}`);
-
-    if (mark !== "none") {
-        const markNames = { 'ek': 'Mai Ek ่', 'tho': 'Mai Tho ้', 'tri': 'Mai Tri ๊', 'jattawa': 'Mai Jattawa ๋' };
-        steps.push(`2. 有聲調符號：${markNames[mark]} (優先套用符號規則)`);
-        
-        if (cls === "mid") {
-            if (mark === "ek") { tone = "Low Tone (低音 \\)"; steps.push("3. 中輔音 + Mai Ek = 低音"); }
-            else if (mark === "tho") { tone = "Falling Tone (落音 ^)"; steps.push("3. 中輔音 + Mai Tho = 落音"); }
-            else if (mark === "tri") { tone = "High Tone (高音 /)"; steps.push("3. 中輔音 + Mai Tri = 高音"); }
-            else if (mark === "jattawa") { tone = "Rising Tone (升音 /)"; steps.push("3. 中輔音 + Mai Jattawa = 升音"); }
-        } else if (cls === "high") {
-            if (mark === "ek") { tone = "Low Tone (低音 \\)"; steps.push("3. 高輔音 + Mai Ek = 低音"); }
-            else if (mark === "tho") { tone = "Falling Tone (落音 ^)"; steps.push("3. 高輔音 + Mai Tho = 落音"); }
-        } else { // low class
-            if (mark === "ek") { tone = "Falling Tone (落音 ^)"; steps.push("3. 低輔音 + Mai Ek &rarr; 發音轉移為落音 (調高一聲)"); }
-            else if (mark === "tho") { tone = "High Tone (高音 /)"; steps.push("3. 低輔音 + Mai Tho &rarr; 發音轉移為高音 (調高一聲)"); }
-        }
-    } else {
-        steps.push(`2. 無聲調符號，需看音節性質`);
-        let isLive = true;
-        if (coda === "none") {
-            if (vowel === "short") {
-                isLive = false;
-                steps.push("3. 無尾音 + 短元音 = 死音節 (Dead Syllable)");
-            } else {
-                isLive = true;
-                steps.push("3. 無尾音 + 長元音 = 活音節 (Live Syllable)");
-            }
-        } else if (coda === "live") {
-            isLive = true;
-            steps.push("3. 含有活尾音 = 活音節 (Live Syllable)");
-        } else if (coda === "dead") {
-            isLive = false;
-            steps.push("3. 含有死尾音 = 死音節 (Dead Syllable)");
-        }
-
-        if (cls === "mid") {
-            if (isLive) { tone = "Mid Tone (中音 —)"; steps.push("4. 中輔音 + 活音節 = 中音 (自然原始音調)"); }
-            else { tone = "Low Tone (低音 \\)"; steps.push("4. 中輔音 + 死音節 = 低音"); }
-        } else if (cls === "high") {
-            if (isLive) { tone = "Rising Tone (升音 /)"; steps.push("4. 高輔音 + 活音節 = 升音"); }
-            else { tone = "Low Tone (低音 \\)"; steps.push("4. 高輔音 + 死音節 = 低音"); }
-        } else { // low class
-            if (isLive) { tone = "Mid Tone (中音 —)"; steps.push("4. 低輔音 + 活音節 = 中音 (自然原始音調)"); }
-            else {
-                if (vowel === "short") { tone = "High Tone (高音 /)"; steps.push("4. 低輔音 + 死音節 + 短元音 = 高音"); }
-                else { tone = "Falling Tone (落音 ^)"; steps.push("4. 低輔音 + 死音節 + 長元音 = 落音"); }
-            }
-        }
-    }
-    return { tone, steps };
-}
-
 function showQuestion() {
     answeredCurrent = false;
     document.getElementById('quiz-feedback').classList.add('hidden');
@@ -1439,14 +1291,10 @@ function showQuestion() {
     // Vocab direction quick-toggle button
     const dirToggleBtn = document.getElementById('quiz-vocab-dir-toggle');
     if (dirToggleBtn) {
-        if (q.type === 'vocab') {
-            dirToggleBtn.classList.remove('hidden');
-            dirToggleBtn.textContent = q.direction === 'zh2thai'
-                ? '🇭🇰 中→泰 ⇄ 轉泰→中'
-                : '🇹🇭 泰→中 ⇄ 轉中→泰';
-        } else {
-            dirToggleBtn.classList.add('hidden');
-        }
+        dirToggleBtn.classList.remove('hidden');
+        dirToggleBtn.textContent = q.direction === 'zh2thai'
+            ? '🇭🇰 中→泰 ⇄ 轉泰→中'
+            : '🇹🇭 泰→中 ⇄ 轉中→泰';
     }
 
     // Setup Target Card
@@ -1455,42 +1303,26 @@ function showQuestion() {
     const questionText = document.getElementById('quiz-question-text');
     const audioBtn = document.getElementById('quiz-audio-btn');
 
-    if (q.type === 'consonant') {
-        typeLabel.innerText = "CONSONANT CLASS (子音字母分類)";
-        targetEl.className = "text-6xl font-extrabold text-slate-800 thai-font";
-        targetEl.innerText = q.target;
-        targetEl.classList.remove('hidden');
-        if (audioBtn) audioBtn.classList.remove('hidden');
-        questionText.innerHTML = q.question;
-    } else if (q.type === 'vocab') {
-        const isZh2Thai = q.direction === 'zh2thai';
-        typeLabel.innerText = isZh2Thai
-            ? "VOCABULARY MATCH (中文 → 泰文配對)"
-            : "VOCABULARY MATCH (泰文 → 中文配對)";
-        targetEl.className = isZh2Thai
-            ? "text-3xl sm:text-4xl font-extrabold text-slate-800 leading-snug"
-            : "text-5xl sm:text-6xl font-extrabold text-slate-800 thai-font";
-        targetEl.innerText = q.target;
-        targetEl.classList.remove('hidden');
-        if (audioBtn) audioBtn.classList.toggle('hidden', isZh2Thai);
-        questionText.innerHTML = q.question;
-    } else if (q.type === 'tone') {
-        typeLabel.innerText = "TONE RULES MASTER (聲調判定規則)";
-        targetEl.className = "text-6xl font-extrabold text-slate-800 thai-font";
-        targetEl.innerText = q.target;
-        targetEl.classList.remove('hidden');
-        if (audioBtn) audioBtn.classList.add('hidden');
-        questionText.innerHTML = q.question;
-    }
+    const isZh2Thai = q.direction === 'zh2thai';
+    typeLabel.innerText = isZh2Thai
+        ? "VOCABULARY MATCH (中文 → 泰文配對)"
+        : "VOCABULARY MATCH (泰文 → 中文配對)";
+    targetEl.className = isZh2Thai
+        ? "text-3xl sm:text-4xl font-extrabold text-slate-800 leading-snug"
+        : "text-5xl sm:text-6xl font-extrabold text-slate-800 thai-font";
+    targetEl.innerText = q.target;
+    targetEl.classList.remove('hidden');
+    if (audioBtn) audioBtn.classList.toggle('hidden', isZh2Thai);
+    questionText.innerHTML = q.question;
 
-    // Play TTS audio of the target character/word automatically when prompt is Thai
-    if (q.type === 'consonant' || (q.type === 'vocab' && q.direction !== 'zh2thai')) {
+    // Play TTS audio of the target word automatically when prompt is Thai
+    if (!isZh2Thai) {
         playAudio(q.targetThai || q.target);
     }
 
     // Render Option Buttons
     const optionsGrid = document.getElementById('quiz-options');
-    const isThaiChoice = q.type === 'vocab' && q.direction === 'zh2thai';
+    const isThaiChoice = q.direction === 'zh2thai';
     optionsGrid.innerHTML = q.choices.map((choice, idx) => {
         const letter = String.fromCharCode(65 + idx);
         return `<div class="quiz-option-item rounded-2xl border-2 border-slate-100 bg-white overflow-hidden transition duration-200 hover:border-violet-400" data-choice-idx="${idx}">
@@ -1530,7 +1362,7 @@ function submitAnswer(selectedIndex) {
             const strip = s => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
             logError({
                 skill: 'quiz',
-                type: q.type === 'vocab' ? '字彙測驗' : q.type === 'consonant' ? '輔音測驗' : '測驗',
+                type: '字彙測驗',
                 question: strip(q.question),
                 options: q.choices,
                 answer: correctIndex,
