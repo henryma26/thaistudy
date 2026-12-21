@@ -145,9 +145,21 @@ function initQuizCategoryDropdown() {
     const dirSelect = document.getElementById('quiz-vocab-direction');
     if (dirSelect) {
         const savedDir = localStorage.getItem('thai_quiz_vocab_dir');
-        if (savedDir === 'thai2zh' || savedDir === 'zh2thai') {
+        if (['thai2zh', 'zh2thai', 'audio2zh', 'type_recall'].includes(savedDir)) {
             dirSelect.value = savedDir;
         }
+    }
+    const countSelect = document.getElementById('quiz-vocab-count');
+    if (countSelect) {
+        const savedCount = localStorage.getItem('thai_quiz_vocab_count');
+        if (['10', '20', '30', 'endless'].includes(savedCount)) {
+            countSelect.value = savedCount;
+        }
+    }
+    const thaiOnlyEl = document.getElementById('quiz-thai-only-mode');
+    if (thaiOnlyEl) {
+        const savedOnly = localStorage.getItem('thai_quiz_thai_only');
+        thaiOnlyEl.checked = savedOnly === null ? true : savedOnly === '1';
     }
 }
 
@@ -1112,29 +1124,76 @@ function clearSpeakingHistory() {
     renderSpeakingHistory();
 }
 
-// --- 11. ACTIVE RECALL PRACTICE QUIZ LOGIC ---
+// --- 11. ACTIVE RECALL PRACTICE QUIZ LOGIC (Vocabulary Match Pro) ---
 
-let currentQuizType = "vocab";
+const QUIZ_AI_EXAMPLES_KEY = 'thai_quiz_ai_examples_v1';
+const QUIZ_MODE_ORDER = ['thai2zh', 'zh2thai', 'audio2zh', 'type_recall'];
+const QUIZ_MODE_LABELS = {
+    thai2zh: '🇹🇭 泰→中',
+    zh2thai: '🇭🇰 中→泰',
+    audio2zh: '🎧 聽音辨字',
+    type_recall: '⌨️ 速打泰文'
+};
+
+let currentQuizType = 'vocab';
 let quizQuestions = [];
+let quizValidPool = [];
+let quizDirection = 'thai2zh';
+let quizThaiOnly = true;
+let quizEndless = false;
+let quizUsedThaiKeys = new Set();
 let currentQuestionIndex = 0;
 let quizScore = 0;
+let quizCombo = 0;
+let quizBestCombo = 0;
+let quizSessionResults = [];
+let quizTypeStartMs = 0;
 let answeredCurrent = false;
 
-function startQuiz() {
-    currentQuizType = 'vocab';
-    quizScore = 0;
-    currentQuestionIndex = 0;
-    quizQuestions = [];
-    answeredCurrent = false;
+function getVocabQuizDirection() {
+    const el = document.getElementById('quiz-vocab-direction');
+    if (el && QUIZ_MODE_ORDER.includes(el.value)) return el.value;
+    const saved = localStorage.getItem('thai_quiz_vocab_dir');
+    return QUIZ_MODE_ORDER.includes(saved) ? saved : 'thai2zh';
+}
 
-    generateVocabQuestions();
+function saveVocabQuizDirection(dir) {
+    if (QUIZ_MODE_ORDER.includes(dir)) {
+        localStorage.setItem('thai_quiz_vocab_dir', dir);
+    }
+}
 
-    // Toggle views
-    document.getElementById('quiz-selection').classList.add('hidden');
-    document.getElementById('quiz-results').classList.add('hidden');
-    document.getElementById('quiz-container').classList.remove('hidden');
+function getVocabQuizCount() {
+    const el = document.getElementById('quiz-vocab-count');
+    if (el && ['10', '20', '30', 'endless'].includes(el.value)) return el.value;
+    const saved = localStorage.getItem('thai_quiz_vocab_count');
+    return ['10', '20', '30', 'endless'].includes(saved) ? saved : '10';
+}
 
-    showQuestion();
+function saveVocabQuizCount(val) {
+    if (['10', '20', '30', 'endless'].includes(String(val))) {
+        localStorage.setItem('thai_quiz_vocab_count', String(val));
+    }
+}
+
+function getVocabThaiOnlyMode() {
+    const el = document.getElementById('quiz-thai-only-mode');
+    if (el) return Boolean(el.checked);
+    const saved = localStorage.getItem('thai_quiz_thai_only');
+    return saved === null ? true : saved === '1';
+}
+
+function saveVocabThaiOnlyMode(checked) {
+    localStorage.setItem('thai_quiz_thai_only', checked ? '1' : '0');
+}
+
+function toggleVocabQuizDirection() {
+    const idx = QUIZ_MODE_ORDER.indexOf(getVocabQuizDirection());
+    const nextDir = QUIZ_MODE_ORDER[(idx + 1) % QUIZ_MODE_ORDER.length];
+    saveVocabQuizDirection(nextDir);
+    const dirSelect = document.getElementById('quiz-vocab-direction');
+    if (dirSelect) dirSelect.value = nextDir;
+    startQuiz();
 }
 
 function shuffleQuizArray(list) {
@@ -1146,32 +1205,186 @@ function shuffleQuizArray(list) {
     return arr;
 }
 
-function getVocabQuizDirection() {
-    const el = document.getElementById('quiz-vocab-direction');
-    if (el && (el.value === 'thai2zh' || el.value === 'zh2thai')) return el.value;
-    const saved = localStorage.getItem('thai_quiz_vocab_dir');
-    return saved === 'zh2thai' ? 'zh2thai' : 'thai2zh';
+function getQuizAiExamplesCache() {
+    try { return JSON.parse(localStorage.getItem(QUIZ_AI_EXAMPLES_KEY) || '{}'); } catch (e) { return {}; }
 }
 
-function saveVocabQuizDirection(dir) {
-    if (dir === 'thai2zh' || dir === 'zh2thai') {
-        localStorage.setItem('thai_quiz_vocab_dir', dir);
+function saveQuizAiExamplesCache(cache) {
+    try {
+        const keys = Object.keys(cache);
+        if (keys.length > 200) {
+            keys.slice(0, keys.length - 200).forEach(k => delete cache[k]);
+        }
+        localStorage.setItem(QUIZ_AI_EXAMPLES_KEY, JSON.stringify(cache));
+    } catch (e) {}
+}
+
+function buildVocabQuestionObject(item, validAll, direction, thaiOnly) {
+    const usedThai = new Set([String(item.thai).trim()]);
+    const usedTrad = new Set([String(item.traditional).trim()]);
+    const distractors = [];
+
+    const sameCatPool = shuffleQuizArray(validAll.filter(v => v.category === item.category));
+    const pickFrom = (pool) => {
+        for (const cand of pool) {
+            if (distractors.length >= 3) break;
+            const th = String(cand.thai).trim();
+            const zh = String(cand.traditional).trim();
+            if (!th || !zh || usedThai.has(th) || usedTrad.has(zh)) continue;
+            usedThai.add(th);
+            usedTrad.add(zh);
+            distractors.push(cand);
+        }
+    };
+    pickFrom(sameCatPool);
+    if (distractors.length < 3) {
+        pickFrom(shuffleQuizArray(validAll));
+    }
+
+    const choiceItems = shuffleQuizArray([item, ...distractors]).map(v => ({
+        thai: v.thai,
+        traditional: v.traditional,
+        english: v.english || '',
+        pronunciation: v.pronunciation || '',
+        remark: v.remark || '',
+        category: v.category || '生字庫',
+        label: direction === 'zh2thai'
+            ? v.thai
+            : (thaiOnly ? v.traditional : (v.english ? `${v.traditional} · ${v.english}` : v.traditional)),
+        isCorrect: v.thai === item.thai
+    }));
+
+    const choices = choiceItems.map(c => c.label);
+    const correctIndex = choiceItems.findIndex(c => c.isCorrect);
+    const correctAnswer = direction === 'type_recall' ? item.thai : choices[correctIndex];
+    const pronText = item.pronunciation ? ` (${escapeSpeakingHtml(item.pronunciation)})` : '';
+    const enText = item.english ? ` <span class="text-slate-500">· ${escapeSpeakingHtml(item.english)}</span>` : '';
+    const remarkHtml = item.remark ? `<div class="mt-1.5 text-amber-700">📝 筆記：${escapeSpeakingHtml(item.remark)}</div>` : '';
+
+    let target = item.thai;
+    let questionText = '';
+    if (direction === 'zh2thai') {
+        target = item.traditional;
+        questionText = (!thaiOnly && item.english)
+            ? `請選出「<strong class="text-violet-700">${escapeSpeakingHtml(item.traditional)}</strong>」<span class="text-slate-400 text-sm">(${escapeSpeakingHtml(item.english)})</span> 對應的泰文詞彙：`
+            : `請選出「<strong class="text-violet-700">${escapeSpeakingHtml(item.traditional)}</strong>」對應的泰文詞彙：`;
+    } else if (direction === 'audio2zh') {
+        target = '🎧';
+        questionText = '請先仔細聽發音（可按 0.75x 慢速重聽），再揀正確意思：';
+    } else if (direction === 'type_recall') {
+        target = item.traditional;
+        questionText = (!thaiOnly && item.english)
+            ? `聽讀音並根據意思「<strong class="text-violet-700">${escapeSpeakingHtml(item.traditional)}</strong>」<span class="text-slate-400 text-sm">(${escapeSpeakingHtml(item.english)})</span>，直接打出泰文：`
+            : `聽讀音並根據意思「<strong class="text-violet-700">${escapeSpeakingHtml(item.traditional)}</strong>」，直接打出泰文：`;
+    } else {
+        target = item.thai;
+        questionText = (!thaiOnly && pronText)
+            ? `這個泰文詞彙<span class="text-slate-500 font-normal">${pronText}</span> 的意思是什麼？`
+            : '直接睇泰文詞彙，呢個字嘅意思係咩？';
+    }
+
+    return {
+        type: 'vocab',
+        direction,
+        thaiOnly,
+        target,
+        targetThai: item.thai,
+        meaning: item.traditional,
+        english: item.english || '',
+        pronunciation: item.pronunciation || '',
+        remark: item.remark || '',
+        category: item.category || '生字庫',
+        question: questionText,
+        correctAnswer,
+        correctIndex,
+        choices,
+        choiceItems,
+        explanation: `<span class="thai-font font-bold text-slate-800">${escapeSpeakingHtml(item.thai)}</span>${pronText} ＝ <strong>${escapeSpeakingHtml(item.traditional)}</strong>${enText}${remarkHtml}`
+    };
+}
+
+function getFilteredVocabPool() {
+    if (typeof vocabularyDataList === 'undefined' || vocabularyDataList.length === 0) return { validAll: [], filtered: [] };
+    const selectedCategory = document.getElementById('quiz-vocab-category')?.value || 'All';
+    const validAll = vocabularyDataList.filter(v => v && v.thai && v.traditional);
+    const filtered = selectedCategory === 'All' ? validAll : validAll.filter(v => v.category === selectedCategory);
+    return { validAll, filtered: filtered.length ? filtered : validAll };
+}
+
+function pickNextEndlessVocabQuestion() {
+    if (!quizValidPool.length) return null;
+    let candidates = quizValidPool.filter(w => !quizUsedThaiKeys.has(w.thai));
+    if (!candidates.length) {
+        quizUsedThaiKeys.clear();
+        candidates = quizValidPool;
+    }
+    const item = candidates[Math.floor(Math.random() * candidates.length)];
+    quizUsedThaiKeys.add(item.thai);
+    return buildVocabQuestionObject(item, quizValidPool, quizDirection, quizThaiOnly);
+}
+
+function startQuiz(customItems = null) {
+    currentQuizType = 'vocab';
+    quizScore = 0;
+    quizCombo = 0;
+    quizBestCombo = 0;
+    quizSessionResults = [];
+    currentQuestionIndex = 0;
+    quizQuestions = [];
+    quizUsedThaiKeys = new Set();
+    answeredCurrent = false;
+
+    quizDirection = getVocabQuizDirection();
+    quizThaiOnly = getVocabThaiOnlyMode();
+    const countVal = getVocabQuizCount();
+    const { validAll, filtered } = getFilteredVocabPool();
+    quizValidPool = validAll;
+
+    if (Array.isArray(customItems) && customItems.length) {
+        quizEndless = false;
+        quizQuestions = shuffleQuizArray(customItems).map(item =>
+            buildVocabQuestionObject(item, validAll, quizDirection, quizThaiOnly)
+        );
+    } else if (countVal === 'endless') {
+        quizEndless = true;
+        const firstQ = pickNextEndlessVocabQuestion();
+        if (firstQ) quizQuestions.push(firstQ);
+    } else {
+        quizEndless = false;
+        const targetCount = parseInt(countVal, 10) || 10;
+        const shuffled = shuffleQuizArray(filtered).slice(0, Math.min(targetCount, filtered.length));
+        quizQuestions = shuffled.map(item => {
+            quizUsedThaiKeys.add(item.thai);
+            return buildVocabQuestionObject(item, validAll, quizDirection, quizThaiOnly);
+        });
+    }
+
+    if (!quizQuestions.length) return;
+
+    document.getElementById('quiz-selection').classList.add('hidden');
+    document.getElementById('quiz-results').classList.add('hidden');
+    document.getElementById('quiz-container').classList.remove('hidden');
+
+    updateQuizComboBadge();
+    showQuestion();
+}
+
+function updateQuizComboBadge() {
+    const el = document.getElementById('quiz-combo-badge');
+    if (!el) return;
+    if (quizCombo >= 2) {
+        el.classList.remove('hidden');
+        el.textContent = `🔥 ${quizCombo} 連擊`;
+    } else {
+        el.classList.add('hidden');
     }
 }
 
-function toggleVocabQuizDirection() {
-    const nextDir = getVocabQuizDirection() === 'zh2thai' ? 'thai2zh' : 'zh2thai';
-    saveVocabQuizDirection(nextDir);
-    const dirSelect = document.getElementById('quiz-vocab-direction');
-    if (dirSelect) dirSelect.value = nextDir;
-    startQuiz('vocab');
-}
-
-function playQuizTargetAudio() {
+function playQuizTargetAudio(customRate = 1.0) {
     const q = quizQuestions[currentQuestionIndex];
     if (!q) return;
-    const text = q.type === 'vocab' ? (q.targetThai || q.target) : q.target;
-    if (text && typeof playAudio === 'function') playAudio(text);
+    const text = q.targetThai || q.target;
+    if (text && typeof playAudio === 'function') playAudio(text, customRate);
 }
 
 function playQuizChoiceAudio(choiceIdx) {
@@ -1182,15 +1395,13 @@ function playQuizChoiceAudio(choiceIdx) {
     }
 }
 
-function addQuizChoiceToSrs(choiceIdx, btn) {
-    const q = quizQuestions[currentQuestionIndex];
-    const item = q && q.choiceItems ? q.choiceItems[choiceIdx] : null;
-    if (!item || !item.thai || typeof srsAddWord !== 'function') return;
-    srsAddWord(item.thai, {
-        meaning: item.traditional || '',
-        english: item.english || '',
-        pron: item.pronunciation || '',
-        category: item.category || '生字庫'
+function addQuizWordToSrs(word, btn) {
+    if (!word || !word.thai || typeof srsAddWord !== 'function') return;
+    srsAddWord(word.thai, {
+        meaning: word.traditional || word.meaning || '',
+        english: word.english || '',
+        pron: word.pronunciation || '',
+        category: word.category || '生字庫'
     });
     if (btn) {
         btn.textContent = '✓ 已存 SRS';
@@ -1199,80 +1410,10 @@ function addQuizChoiceToSrs(choiceIdx, btn) {
     }
 }
 
-function generateVocabQuestions() {
-    if (typeof vocabularyDataList === 'undefined' || vocabularyDataList.length === 0) return;
-
-    const selectedCategory = document.getElementById('quiz-vocab-category')?.value || 'All';
-    const direction = getVocabQuizDirection();
-    const validAll = vocabularyDataList.filter(v => v && v.thai && v.traditional);
-    let filteredList = validAll;
-    if (selectedCategory !== 'All') {
-        filteredList = validAll.filter(v => v.category === selectedCategory);
-    }
-
-    const shuffled = shuffleQuizArray(filteredList);
-    const countToTake = Math.min(10, shuffled.length);
-
-    quizQuestions = shuffled.slice(0, countToTake).map(item => {
-        const usedThai = new Set([String(item.thai).trim()]);
-        const usedTrad = new Set([String(item.traditional).trim()]);
-        const distractors = [];
-
-        const sameCatPool = shuffleQuizArray(validAll.filter(v => v.category === item.category));
-        const pickFrom = (pool) => {
-            for (const cand of pool) {
-                if (distractors.length >= 3) break;
-                const th = String(cand.thai).trim();
-                const zh = String(cand.traditional).trim();
-                if (!th || !zh || usedThai.has(th) || usedTrad.has(zh)) continue;
-                usedThai.add(th);
-                usedTrad.add(zh);
-                distractors.push(cand);
-            }
-        };
-        pickFrom(sameCatPool);
-        if (distractors.length < 3) {
-            pickFrom(shuffleQuizArray(validAll));
-        }
-
-        const choiceItems = shuffleQuizArray([item, ...distractors]).map(v => ({
-            thai: v.thai,
-            traditional: v.traditional,
-            english: v.english || '',
-            pronunciation: v.pronunciation || '',
-            remark: v.remark || '',
-            category: v.category || '生字庫',
-            label: direction === 'zh2thai' ? v.thai : v.traditional,
-            isCorrect: v.thai === item.thai
-        }));
-
-        const choices = choiceItems.map(c => c.label);
-        const correctIndex = choiceItems.findIndex(c => c.isCorrect);
-        const correctAnswer = choices[correctIndex];
-        const pronText = item.pronunciation ? ` (${escapeSpeakingHtml(item.pronunciation)})` : '';
-        const enText = item.english ? ` <span class="text-slate-500">· ${escapeSpeakingHtml(item.english)}</span>` : '';
-        const remarkHtml = item.remark ? `<div class="mt-1.5 text-amber-700">📝 筆記：${escapeSpeakingHtml(item.remark)}</div>` : '';
-
-        return {
-            type: "vocab",
-            direction,
-            target: direction === 'zh2thai' ? item.traditional : item.thai,
-            targetThai: item.thai,
-            meaning: item.traditional,
-            english: item.english || '',
-            pronunciation: item.pronunciation || '',
-            remark: item.remark || '',
-            category: item.category || '生字庫',
-            question: direction === 'zh2thai'
-                ? `請選出「<strong class="text-violet-700">${escapeSpeakingHtml(item.traditional)}</strong>」對應的泰文詞彙：`
-                : `這個泰文詞彙${pronText ? `<span class="text-slate-500 font-normal">${pronText}</span>` : ''} 的中文翻譯是什麼？`,
-            correctAnswer,
-            correctIndex,
-            choices,
-            choiceItems,
-            explanation: `<span class="thai-font font-bold text-slate-800">${escapeSpeakingHtml(item.thai)}</span>${pronText} ＝ <strong>${escapeSpeakingHtml(item.traditional)}</strong>${enText}${remarkHtml}`
-        };
-    });
+function addQuizChoiceToSrs(choiceIdx, btn) {
+    const q = quizQuestions[currentQuestionIndex];
+    const item = q && q.choiceItems ? q.choiceItems[choiceIdx] : null;
+    if (item) addQuizWordToSrs(item, btn);
 }
 
 function showQuestion() {
@@ -1280,62 +1421,257 @@ function showQuestion() {
     document.getElementById('quiz-feedback').classList.add('hidden');
     document.getElementById('quiz-next-btn').style.display = 'none';
 
+    const aiBox = document.getElementById('quiz-ai-examples');
+    if (aiBox) { aiBox.classList.add('hidden'); aiBox.innerHTML = ''; }
+    const aiBtn = document.getElementById('quiz-ai-example-btn');
+    if (aiBtn) { aiBtn.disabled = false; aiBtn.textContent = '🤖 例句（正式＋口語）'; }
+
     const q = quizQuestions[currentQuestionIndex];
     if (!q) return;
 
-    // Update progress and header
-    document.getElementById('quiz-progress').innerText = `Question ${currentQuestionIndex + 1} of ${quizQuestions.length}`;
+    const progressEl = document.getElementById('quiz-progress');
+    if (progressEl) {
+        progressEl.innerText = quizEndless
+            ? `無盡快刷 · 第 ${currentQuestionIndex + 1} 題`
+            : `Question ${currentQuestionIndex + 1} of ${quizQuestions.length}`;
+    }
     document.getElementById('quiz-score-badge').innerText = `Score: ${quizScore}`;
-    document.getElementById('quiz-progress-bar').style.width = `${((currentQuestionIndex + 1) / quizQuestions.length) * 100}%`;
+    document.getElementById('quiz-progress-bar').style.width = quizEndless
+        ? '100%'
+        : `${((currentQuestionIndex + 1) / quizQuestions.length) * 100}%`;
 
-    // Vocab direction quick-toggle button
+    const endBtn = document.getElementById('quiz-end-endless-btn');
+    if (endBtn) endBtn.classList.toggle('hidden', !quizEndless);
+
+    const nextLabel = document.getElementById('quiz-next-btn-label');
+    if (nextLabel) {
+        nextLabel.textContent = (!quizEndless && currentQuestionIndex + 1 >= quizQuestions.length)
+            ? '查看今局總結'
+            : 'Next Question';
+    }
+
     const dirToggleBtn = document.getElementById('quiz-vocab-dir-toggle');
     if (dirToggleBtn) {
         dirToggleBtn.classList.remove('hidden');
-        dirToggleBtn.textContent = q.direction === 'zh2thai'
-            ? '🇭🇰 中→泰 ⇄ 轉泰→中'
-            : '🇹🇭 泰→中 ⇄ 轉中→泰';
+        dirToggleBtn.textContent = `${QUIZ_MODE_LABELS[q.direction] || '泰→中'} ⇄ 切換`;
     }
 
-    // Setup Target Card
     const targetEl = document.getElementById('quiz-target-character');
     const typeLabel = document.getElementById('quiz-type-label');
     const questionText = document.getElementById('quiz-question-text');
     const audioBtn = document.getElementById('quiz-audio-btn');
+    const slowBtn = document.getElementById('quiz-audio-slow-btn');
+    const optionsGrid = document.getElementById('quiz-options');
+    const typingPanel = document.getElementById('quiz-typing-panel');
 
     const isZh2Thai = q.direction === 'zh2thai';
-    typeLabel.innerText = isZh2Thai
-        ? "VOCABULARY MATCH (中文 → 泰文配對)"
-        : "VOCABULARY MATCH (泰文 → 中文配對)";
-    targetEl.className = isZh2Thai
-        ? "text-3xl sm:text-4xl font-extrabold text-slate-800 leading-snug"
-        : "text-5xl sm:text-6xl font-extrabold text-slate-800 thai-font";
-    targetEl.innerText = q.target;
+    const isAudioMode = q.direction === 'audio2zh';
+    const isTypingMode = q.direction === 'type_recall';
+
+    const labelMap = {
+        thai2zh: q.thaiOnly ? 'VOCABULARY MATCH · 純泰文認字（隱藏拼音／英文）' : 'VOCABULARY MATCH (泰文 → 中英意思)',
+        zh2thai: 'VOCABULARY MATCH (中英意思 → 泰文)',
+        audio2zh: 'LISTENING RECALL (聽音辨字 · 答完揭曉泰文)',
+        type_recall: 'ACTIVE TYPING RECALL (睇意思＋聽音 → 速打泰文)'
+    };
+    typeLabel.innerText = labelMap[q.direction] || 'VOCABULARY MATCH';
+
+    if (isAudioMode) {
+        targetEl.className = 'text-6xl font-extrabold text-cyan-600 py-1';
+        targetEl.innerText = '🎧';
+    } else if (isZh2Thai || isTypingMode) {
+        targetEl.className = 'text-3xl sm:text-4xl font-extrabold text-slate-800 leading-snug';
+        targetEl.innerText = q.target;
+    } else {
+        targetEl.className = 'text-5xl sm:text-6xl font-extrabold text-slate-800 thai-font';
+        targetEl.innerText = q.target;
+    }
     targetEl.classList.remove('hidden');
-    if (audioBtn) audioBtn.classList.toggle('hidden', isZh2Thai);
     questionText.innerHTML = q.question;
 
-    // Play TTS audio of the target word automatically when prompt is Thai
-    if (!isZh2Thai) {
+    // Show audio & slow speed buttons for thai2zh, audio2zh, and type_recall
+    const showAudioBeforeAnswer = !isZh2Thai;
+    if (audioBtn) audioBtn.classList.toggle('hidden', !showAudioBeforeAnswer);
+    if (slowBtn) slowBtn.classList.toggle('hidden', !showAudioBeforeAnswer);
+    if (showAudioBeforeAnswer) {
         playAudio(q.targetThai || q.target);
     }
 
-    // Render Option Buttons
-    const optionsGrid = document.getElementById('quiz-options');
-    const isThaiChoice = q.direction === 'zh2thai';
-    optionsGrid.innerHTML = q.choices.map((choice, idx) => {
-        const letter = String.fromCharCode(65 + idx);
-        return `<div class="quiz-option-item rounded-2xl border-2 border-slate-100 bg-white overflow-hidden transition duration-200 hover:border-violet-400" data-choice-idx="${idx}">
-            <button type="button" onclick="submitAnswer(${idx})" class="quiz-option-btn w-full p-4 hover:bg-violet-50/70 text-left font-bold text-slate-700 transition duration-200 flex items-center justify-between gap-3">
-                <span class="flex items-center gap-3 min-w-0">
-                    <span class="quiz-option-letter shrink-0 w-7 h-7 rounded-full bg-slate-100 text-slate-500 text-xs font-extrabold flex items-center justify-center">${letter}</span>
-                    <span class="${isThaiChoice ? 'thai-font text-xl font-bold' : 'text-base'} break-words">${escapeSpeakingHtml(choice)}</span>
-                </span>
-                <span class="quiz-option-status shrink-0 text-xs font-extrabold hidden"></span>
-            </button>
-            <div class="quiz-choice-meta hidden px-4 py-2.5 border-t border-slate-100 bg-slate-50/90 text-xs"></div>
-        </div>`;
-    }).join('');
+    if (isTypingMode) {
+        optionsGrid.classList.add('hidden');
+        optionsGrid.innerHTML = '';
+        if (typingPanel) typingPanel.classList.remove('hidden');
+        const typeInput = document.getElementById('quiz-type-input');
+        const diffEl = document.getElementById('quiz-type-diff');
+        const submitBtn = document.getElementById('quiz-type-submit-btn');
+        const giveupBtn = document.getElementById('quiz-type-giveup-btn');
+        const hintBtn = document.getElementById('quiz-type-hint-btn');
+        if (typeInput) {
+            typeInput.value = '';
+            typeInput.disabled = false;
+            setTimeout(() => typeInput.focus(), 60);
+        }
+        if (diffEl) { diffEl.classList.add('hidden'); diffEl.innerHTML = ''; }
+        if (submitBtn) submitBtn.disabled = false;
+        if (giveupBtn) giveupBtn.disabled = false;
+        if (hintBtn) { hintBtn.disabled = false; hintBtn.textContent = '💡 提示首字'; }
+        quizTypeStartMs = Date.now();
+    } else {
+        if (typingPanel) typingPanel.classList.add('hidden');
+        optionsGrid.classList.remove('hidden');
+        optionsGrid.innerHTML = q.choices.map((choice, idx) => {
+            const letter = String.fromCharCode(65 + idx);
+            return `<div class="quiz-option-item rounded-2xl border-2 border-slate-100 bg-white overflow-hidden transition duration-200 hover:border-violet-400" data-choice-idx="${idx}">
+                <button type="button" onclick="submitAnswer(${idx})" class="quiz-option-btn w-full p-4 hover:bg-violet-50/70 text-left font-bold text-slate-700 transition duration-200 flex items-center justify-between gap-3">
+                    <span class="flex items-center gap-3 min-w-0">
+                        <span class="quiz-option-letter shrink-0 w-7 h-7 rounded-full bg-slate-100 text-slate-500 text-xs font-extrabold flex items-center justify-center">${letter}</span>
+                        <span class="${isZh2Thai ? 'thai-font text-xl font-bold' : 'text-base'} break-words">${escapeSpeakingHtml(choice)}</span>
+                    </span>
+                    <span class="quiz-option-status shrink-0 text-xs font-extrabold hidden"></span>
+                </button>
+                <div class="quiz-choice-meta hidden px-4 py-2.5 border-t border-slate-100 bg-slate-50/90 text-xs"></div>
+            </div>`;
+        }).join('');
+    }
+}
+
+function showQuizTypingHint() {
+    const q = quizQuestions[currentQuestionIndex];
+    const input = document.getElementById('quiz-type-input');
+    const hintBtn = document.getElementById('quiz-type-hint-btn');
+    if (!q || !q.targetThai || !input || answeredCurrent) return;
+    const chars = [...q.targetThai.trim()];
+    const revealCount = Math.min(chars.length, Math.max(1, Math.ceil(chars.length / 3)));
+    const hintStr = chars.slice(0, revealCount).join('');
+    input.value = hintStr;
+    input.focus();
+    if (hintBtn) {
+        hintBtn.textContent = `💡 首字提示：${hintStr}`;
+        hintBtn.disabled = true;
+    }
+}
+
+function buildThaiTypingDiffHtml(typed, target) {
+    const tChars = [...String(target || '').trim()];
+    const uChars = [...String(typed || '').trim()];
+    const maxLen = Math.max(tChars.length, uChars.length);
+    let html = '';
+    for (let i = 0; i < maxLen; i++) {
+        const tc = tChars[i] || '';
+        const uc = uChars[i] || '';
+        if (tc && uc === tc) {
+            html += `<span class="text-emerald-700 font-black">${escapeSpeakingHtml(tc)}</span>`;
+        } else if (uc && uc !== tc) {
+            html += `<span class="bg-rose-100 text-rose-700 px-0.5 rounded font-black">${escapeSpeakingHtml(uc)}</span>`;
+        } else if (tc && !uc) {
+            html += `<span class="bg-amber-100 text-amber-800 px-0.5 rounded font-black">_</span>`;
+        }
+    }
+    return html;
+}
+
+function recordQuizOutcome(q, isCorrect, chosenText) {
+    if (isCorrect) {
+        quizScore++;
+        quizCombo++;
+        if (quizCombo > quizBestCombo) quizBestCombo = quizCombo;
+    } else {
+        quizCombo = 0;
+        if (typeof logError === 'function') {
+            const strip = s => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            logError({
+                skill: 'quiz',
+                type: QUIZ_MODE_LABELS[q.direction] || '字彙測驗',
+                question: strip(q.question),
+                options: q.choices,
+                answer: q.correctIndex,
+                chosen: chosenText,
+                explanation: strip(q.explanation)
+            });
+        }
+        if (q.targetThai && typeof srsAddWord === 'function') {
+            srsAddWord(q.targetThai, {
+                meaning: q.meaning || '',
+                english: q.english || '',
+                pron: q.pronunciation || '',
+                category: q.category || '生字庫'
+            });
+        }
+    }
+
+    quizSessionResults.push({
+        thai: q.targetThai,
+        traditional: q.meaning,
+        english: q.english || '',
+        pronunciation: q.pronunciation || '',
+        category: q.category || '生字庫',
+        remark: q.remark || '',
+        correct: isCorrect
+    });
+
+    document.getElementById('quiz-score-badge').innerText = `Score: ${quizScore}`;
+    updateQuizComboBadge();
+}
+
+function submitTypedQuizAnswer(giveUp = false) {
+    if (answeredCurrent) return;
+    const q = quizQuestions[currentQuestionIndex];
+    if (!q) return;
+
+    const typeInput = document.getElementById('quiz-type-input');
+    const diffEl = document.getElementById('quiz-type-diff');
+    const submitBtn = document.getElementById('quiz-type-submit-btn');
+    const giveupBtn = document.getElementById('quiz-type-giveup-btn');
+    const hintBtn = document.getElementById('quiz-type-hint-btn');
+
+    const rawTyped = giveUp ? '' : String(typeInput?.value || '').trim();
+    if (!giveUp && !rawTyped) {
+        typeInput?.focus();
+        return;
+    }
+
+    answeredCurrent = true;
+    const clean = s => String(s || '').replace(/\s+/g, '');
+    const isCorrect = !giveUp && clean(rawTyped) === clean(q.targetThai);
+    const sec = Math.max(1, (Date.now() - (quizTypeStartMs || Date.now())) / 1000);
+    const thCount = (String(rawTyped).match(/[\u0E00-\u0E7F]/g) || []).length;
+    const cpm = thCount > 0 ? Math.min(400, Math.round((thCount / sec) * 60)) : 0;
+
+    if (typeInput) typeInput.disabled = true;
+    if (submitBtn) submitBtn.disabled = true;
+    if (giveupBtn) giveupBtn.disabled = true;
+    if (hintBtn) hintBtn.disabled = true;
+
+    recordQuizOutcome(q, isCorrect, giveUp ? '（唔識／跳過）' : rawTyped);
+
+    if (diffEl) {
+        diffEl.classList.remove('hidden');
+        if (isCorrect) {
+            diffEl.className = 'p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-sm text-center space-y-1';
+            diffEl.innerHTML = `<div class="font-black text-emerald-800">✅ 拼字與聲調符號完全正確！${cpm ? ` <span class="text-xs font-bold text-emerald-600">(${cpm} 字/分)</span>` : ''}</div>
+                <div class="thai-font text-2xl font-black text-emerald-900">${escapeSpeakingHtml(q.targetThai)}</div>`;
+        } else {
+            diffEl.className = 'p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-center space-y-1.5';
+            diffEl.innerHTML = `${rawTyped ? `<div>你輸入：<span class="thai-font text-xl">${buildThaiTypingDiffHtml(rawTyped, q.targetThai)}</span></div>` : '<div class="text-xs text-rose-700 font-bold">已顯示標準拼寫並自動加入 SRS</div>'}
+                <div>標準拼法：<span class="thai-font text-2xl font-black text-emerald-700">${escapeSpeakingHtml(q.targetThai)}</span></div>`;
+        }
+    }
+
+    const feedbackEl = document.getElementById('quiz-feedback');
+    const emojiEl = document.getElementById('quiz-feedback-emoji');
+    const titleEl = document.getElementById('quiz-feedback-title');
+    const explanationEl = document.getElementById('quiz-feedback-explanation');
+
+    feedbackEl.classList.remove('hidden');
+    feedbackEl.className = isCorrect
+        ? 'p-4 rounded-2xl mb-6 border border-green-200 bg-green-50 text-green-800 space-y-3'
+        : 'p-4 rounded-2xl mb-6 border border-red-200 bg-red-50 text-red-800 space-y-3';
+    emojiEl.innerText = isCorrect ? '✅' : '❌';
+    titleEl.innerText = isCorrect ? '正確！拼字超準！' : '未完全正確（已加入 SRS 加強複習）';
+    explanationEl.innerHTML = q.explanation;
+
+    if (typeof playAudio === 'function') playAudio(q.targetThai);
+    document.getElementById('quiz-next-btn').style.display = 'flex';
 }
 
 function submitAnswer(selectedIndex) {
@@ -1354,42 +1690,28 @@ function submitAnswer(selectedIndex) {
     const selectedText = q.choices[idx] ?? '';
     const isCorrect = idx === correctIndex;
 
-    if (isCorrect) {
-        quizScore++;
-        document.getElementById('quiz-score-badge').innerText = `Score: ${quizScore}`;
-    } else {
-        if (typeof logError === 'function') {
-            const strip = s => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-            logError({
-                skill: 'quiz',
-                type: '字彙測驗',
-                question: strip(q.question),
-                options: q.choices,
-                answer: correctIndex,
-                chosen: selectedText,
-                explanation: strip(q.explanation)
-            });
-        }
-        if (q.type === 'vocab' && (q.targetThai || q.target) && typeof srsAddWord === 'function') {
-            srsAddWord(q.targetThai || q.target, {
-                meaning: q.meaning || '',
-                english: q.english || '',
-                pron: q.pronunciation || '',
-                category: q.category || '生字庫'
-            });
+    recordQuizOutcome(q, isCorrect, selectedText);
+
+    // Reveal Thai text after answering in audio2zh mode
+    if (q.direction === 'audio2zh') {
+        const targetEl = document.getElementById('quiz-target-character');
+        if (targetEl) {
+            targetEl.className = 'text-5xl sm:text-6xl font-extrabold text-slate-800 thai-font';
+            targetEl.innerText = q.targetThai;
         }
     }
 
-    // In Chinese -> Thai mode, reveal audio button & pronounce the correct Thai answer now
-    if (q.type === 'vocab' && q.direction === 'zh2thai') {
+    // In Chinese -> Thai mode, reveal audio & slow speed buttons & pronounce correct Thai answer
+    if (q.direction === 'zh2thai') {
         const audioBtn = document.getElementById('quiz-audio-btn');
+        const slowBtn = document.getElementById('quiz-audio-slow-btn');
         if (audioBtn) audioBtn.classList.remove('hidden');
+        if (slowBtn) slowBtn.classList.remove('hidden');
         if (q.targetThai && typeof playAudio === 'function') {
             playAudio(q.targetThai);
         }
     }
 
-    // Style feedback area
     const feedbackEl = document.getElementById('quiz-feedback');
     const emojiEl = document.getElementById('quiz-feedback-emoji');
     const titleEl = document.getElementById('quiz-feedback-title');
@@ -1397,13 +1719,13 @@ function submitAnswer(selectedIndex) {
 
     feedbackEl.classList.remove('hidden');
     if (isCorrect) {
-        feedbackEl.className = "p-4 rounded-2xl mb-8 border border-green-200 bg-green-50 text-green-800";
-        emojiEl.innerText = "✅";
-        titleEl.innerText = "Correct! (答對了！)";
+        feedbackEl.className = 'p-4 rounded-2xl mb-6 border border-green-200 bg-green-50 text-green-800 space-y-3';
+        emojiEl.innerText = '✅';
+        titleEl.innerText = quizCombo >= 3 ? `Correct! 🔥 ${quizCombo} 連擊！` : 'Correct! (答對了！)';
     } else {
-        feedbackEl.className = "p-4 rounded-2xl mb-8 border border-red-200 bg-red-50 text-red-800";
-        emojiEl.innerText = "❌";
-        titleEl.innerText = "Incorrect (答錯了)";
+        feedbackEl.className = 'p-4 rounded-2xl mb-6 border border-red-200 bg-red-50 text-red-800 space-y-3';
+        emojiEl.innerText = '❌';
+        titleEl.innerText = 'Incorrect (答錯了 · 已加入 SRS)';
     }
 
     explanationEl.innerHTML = `<div class="font-bold text-sm mb-1">${isCorrect ? '太棒了！' : '正確答案是：' + escapeSpeakingHtml(q.correctAnswer)}</div>
@@ -1411,7 +1733,6 @@ function submitAnswer(selectedIndex) {
 
     const srsStore = typeof getSrs === 'function' ? getSrs() : {};
 
-    // Highlight options & reveal per-choice translations for vocab quiz
     document.querySelectorAll('.quiz-option-item').forEach(itemEl => {
         const itemIdx = Number(itemEl.dataset.choiceIdx);
         const btn = itemEl.querySelector('.quiz-option-btn');
@@ -1422,51 +1743,44 @@ function submitAnswer(selectedIndex) {
         if (btn) btn.disabled = true;
 
         if (itemIdx === correctIndex) {
-            itemEl.className = "quiz-option-item rounded-2xl border-2 border-green-500 bg-green-50/70 overflow-hidden transition duration-200";
-            if (btn) btn.className = "quiz-option-btn w-full p-4 text-left font-bold text-green-800 flex items-center justify-between gap-3 cursor-default";
-            if (letterEl) letterEl.className = "quiz-option-letter shrink-0 w-7 h-7 rounded-full bg-green-500 text-white text-xs font-extrabold flex items-center justify-center";
+            itemEl.className = 'quiz-option-item rounded-2xl border-2 border-green-500 bg-green-50/70 overflow-hidden transition duration-200';
+            if (btn) btn.className = 'quiz-option-btn w-full p-4 text-left font-bold text-green-800 flex items-center justify-between gap-3 cursor-default';
+            if (letterEl) letterEl.className = 'quiz-option-letter shrink-0 w-7 h-7 rounded-full bg-green-500 text-white text-xs font-extrabold flex items-center justify-center';
             if (statusEl) {
-                statusEl.textContent = "✅ 正確答案";
-                statusEl.className = "quiz-option-status shrink-0 text-xs font-extrabold text-green-700";
+                statusEl.textContent = '✅ 正確答案';
+                statusEl.className = 'quiz-option-status shrink-0 text-xs font-extrabold text-green-700';
             }
         } else if (itemIdx === idx && !isCorrect) {
-            itemEl.className = "quiz-option-item rounded-2xl border-2 border-red-400 bg-red-50/70 overflow-hidden transition duration-200";
-            if (btn) btn.className = "quiz-option-btn w-full p-4 text-left font-bold text-red-700 flex items-center justify-between gap-3 cursor-default";
-            if (letterEl) letterEl.className = "quiz-option-letter shrink-0 w-7 h-7 rounded-full bg-red-500 text-white text-xs font-extrabold flex items-center justify-center";
+            itemEl.className = 'quiz-option-item rounded-2xl border-2 border-red-400 bg-red-50/70 overflow-hidden transition duration-200';
+            if (btn) btn.className = 'quiz-option-btn w-full p-4 text-left font-bold text-red-700 flex items-center justify-between gap-3 cursor-default';
+            if (letterEl) letterEl.className = 'quiz-option-letter shrink-0 w-7 h-7 rounded-full bg-red-500 text-white text-xs font-extrabold flex items-center justify-center';
             if (statusEl) {
-                statusEl.textContent = "❌ 你的選擇";
-                statusEl.className = "quiz-option-status shrink-0 text-xs font-extrabold text-red-600";
+                statusEl.textContent = '❌ 你的選擇';
+                statusEl.className = 'quiz-option-status shrink-0 text-xs font-extrabold text-red-600';
             }
         } else {
-            itemEl.className = "quiz-option-item rounded-2xl border border-slate-200 bg-white overflow-hidden transition duration-200";
-            if (btn) btn.className = "quiz-option-btn w-full p-4 text-left font-bold text-slate-500 flex items-center justify-between gap-3 cursor-default";
-            if (letterEl) letterEl.className = "quiz-option-letter shrink-0 w-7 h-7 rounded-full bg-slate-100 text-slate-400 text-xs font-extrabold flex items-center justify-center";
+            itemEl.className = 'quiz-option-item rounded-2xl border border-slate-200 bg-white overflow-hidden transition duration-200';
+            if (btn) btn.className = 'quiz-option-btn w-full p-4 text-left font-bold text-slate-500 flex items-center justify-between gap-3 cursor-default';
+            if (letterEl) letterEl.className = 'quiz-option-letter shrink-0 w-7 h-7 rounded-full bg-slate-100 text-slate-400 text-xs font-extrabold flex items-center justify-center';
         }
 
-        // Reveal paired Thai + Chinese + English translation under EVERY choice in Vocabulary Match
-        if (q.type === 'vocab' && q.choiceItems && q.choiceItems[itemIdx] && metaEl) {
+        if (q.choiceItems && q.choiceItems[itemIdx] && metaEl) {
             const c = q.choiceItems[itemIdx];
             const inSrs = Boolean(srsStore && srsStore[c.thai]);
-            const pronHtml = c.pronunciation
-                ? `<span class="text-slate-400 ml-1">(${escapeSpeakingHtml(c.pronunciation)})</span>`
-                : '';
-            const enHtml = c.english
-                ? `<span class="text-slate-500 font-normal ml-1.5">· ${escapeSpeakingHtml(c.english)}</span>`
-                : '';
-            const remarkHtml = c.remark
-                ? `<div class="text-[11px] text-amber-700 mt-1 leading-relaxed">📝 ${escapeSpeakingHtml(c.remark)}</div>`
-                : '';
+            const pronHtml = c.pronunciation ? `<span class="text-slate-400 ml-1">(${escapeSpeakingHtml(c.pronunciation)})</span>` : '';
+            const enHtml = c.english ? `<span class="text-slate-500 font-normal ml-1.5">· ${escapeSpeakingHtml(c.english)}</span>` : '';
+            const remarkHtml = c.remark ? `<div class="text-[11px] text-amber-700 mt-1 leading-relaxed">📝 ${escapeSpeakingHtml(c.remark)}</div>` : '';
 
             const labelHtml = q.direction === 'zh2thai'
-                ? `<div><span class="font-bold text-slate-500">中文譯字：</span><span class="font-bold text-slate-800 text-sm">${escapeSpeakingHtml(c.traditional)}</span>${enHtml}${pronHtml}</div>`
+                ? `<div><span class="font-bold text-slate-500">中英譯字：</span><span class="font-bold text-slate-800 text-sm">${escapeSpeakingHtml(c.traditional)}</span>${enHtml}${pronHtml}</div>`
                 : `<div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span><span class="font-bold text-slate-500">對應泰文：</span><span class="thai-font font-bold text-slate-900 text-base">${escapeSpeakingHtml(c.thai)}</span>${pronHtml}</span><span class="text-slate-300">|</span><span><span class="font-bold text-slate-500">中英譯字：</span><span class="font-bold text-slate-700">${escapeSpeakingHtml(c.traditional)}</span>${enHtml}</span></div>`;
 
             metaEl.classList.remove('hidden');
             metaEl.className = itemIdx === correctIndex
-                ? "quiz-choice-meta px-4 py-2.5 border-t border-green-200 bg-green-50/90 text-xs"
+                ? 'quiz-choice-meta px-4 py-2.5 border-t border-green-200 bg-green-50/90 text-xs'
                 : itemIdx === idx && !isCorrect
-                    ? "quiz-choice-meta px-4 py-2.5 border-t border-red-200 bg-red-50/80 text-xs"
-                    : "quiz-choice-meta px-4 py-2.5 border-t border-slate-100 bg-slate-50/90 text-xs";
+                    ? 'quiz-choice-meta px-4 py-2.5 border-t border-red-200 bg-red-50/80 text-xs'
+                    : 'quiz-choice-meta px-4 py-2.5 border-t border-slate-100 bg-slate-50/90 text-xs';
 
             metaEl.innerHTML = `<div class="flex items-start justify-between gap-3">
                 <div class="min-w-0 flex-1">${labelHtml}${remarkHtml}</div>
@@ -1478,27 +1792,205 @@ function submitAnswer(selectedIndex) {
         }
     });
 
-    // Show Next button
     document.getElementById('quiz-next-btn').style.display = 'flex';
 }
 
+function renderQuizAiExamplesHtml(word, data) {
+    const formalTh = String(data.formal_th || '').trim();
+    const formalZh = String(data.formal_zh || '').trim();
+    const casualTh = String(data.casual_th || '').trim();
+    const casualZh = String(data.casual_zh || '').trim();
+    const enc = s => escapeSpeakingHtml(s).replace(/'/g, '&#39;');
+    return `
+        <div class="bg-white/90 border border-indigo-200 rounded-xl p-3 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+                <span class="font-black text-indigo-700 text-[11px]">🎓 CU-TFL 正式例句</span>
+                ${formalTh ? `<button type="button" onclick="playAudio('${enc(formalTh)}')" class="px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px]">🔊 聽</button>` : ''}
+            </div>
+            <div class="thai-font text-sm font-bold text-slate-900 leading-relaxed">${escapeSpeakingHtml(formalTh)}</div>
+            <div class="text-slate-600">${escapeSpeakingHtml(formalZh)}</div>
+        </div>
+        <div class="bg-white/90 border border-emerald-200 rounded-xl p-3 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+                <span class="font-black text-emerald-700 text-[11px]">💬 泰國日常口語例句</span>
+                ${casualTh ? `<button type="button" onclick="playAudio('${enc(casualTh)}')" class="px-2 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[11px]">🔊 聽</button>` : ''}
+            </div>
+            <div class="thai-font text-sm font-bold text-slate-900 leading-relaxed">${escapeSpeakingHtml(casualTh)}</div>
+            <div class="text-slate-600">${escapeSpeakingHtml(casualZh)}</div>
+        </div>`;
+}
+
+async function generateQuizAiExamples() {
+    const q = quizQuestions[currentQuestionIndex];
+    const box = document.getElementById('quiz-ai-examples');
+    const btn = document.getElementById('quiz-ai-example-btn');
+    if (!q || !q.targetThai || !box) return;
+
+    const cache = getQuizAiExamplesCache();
+    if (cache[q.targetThai]) {
+        box.classList.remove('hidden');
+        box.innerHTML = renderQuizAiExamplesHtml(q.targetThai, cache[q.targetThai]);
+        if (btn) btn.textContent = '✓ 已載入例句';
+        return;
+    }
+
+    if (typeof callAiText !== 'function') {
+        box.classList.remove('hidden');
+        box.innerHTML = `<div class="text-rose-600 font-bold">⚠️ 找不到 AI 模組，請重新整理頁面。</div>`;
+        return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ AI 造句中…'; }
+    box.classList.remove('hidden');
+    box.innerHTML = `<div class="text-slate-500 animate-pulse">正在為「<span class="thai-font font-bold">${escapeSpeakingHtml(q.targetThai)}</span>」生成 CU-TFL 正式句及日常口語句…</div>`;
+
+    const prompt = `Create 2 natural Thai example sentences using the exact Thai word "${q.targetThai}" (meaning: ${q.meaning}${q.english ? ' / ' + q.english : ''}) for a Hong Kong Cantonese learner preparing for CU-TFL and daily Thailand communication.
+Return PURE JSON only (no markdown fences):
+{
+  "formal_th": "<1 natural formal/CU-TFL Thai sentence containing ${q.targetThai}>",
+  "formal_zh": "<accurate Traditional Chinese/Cantonese translation>",
+  "casual_th": "<1 natural everyday spoken Bangkok Thai sentence containing ${q.targetThai}>",
+  "casual_zh": "<accurate Hong Kong Cantonese translation>"
+}`;
+
+    try {
+        const raw = await callAiText(prompt, 0.5);
+        const cleaned = String(raw || '').replace(/```json|```/gi, '').trim();
+        const data = JSON.parse(cleaned.slice(cleaned.indexOf('{'), cleaned.lastIndexOf('}') + 1));
+        cache[q.targetThai] = data;
+        saveQuizAiExamplesCache(cache);
+        box.innerHTML = renderQuizAiExamplesHtml(q.targetThai, data);
+        if (btn) { btn.disabled = false; btn.textContent = '✓ 例句已生成'; }
+    } catch (err) {
+        if (err && err.message === 'NO_API_KEY') {
+            box.innerHTML = `<div class="text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5">⚠️ 尚未設定 DeepSeek API Key。請先去「句子拆解」或「AI 泰文地道拍檔」貼上 API Key，之後即可一鍵造句！</div>`;
+        } else {
+            box.innerHTML = `<div class="text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-2.5">❌ 生成失敗：${escapeSpeakingHtml(err.message || 'unknown error')}</div>`;
+        }
+        if (btn) { btn.disabled = false; btn.textContent = '🤖 重試例句'; }
+    }
+}
+
 function nextQuestion() {
+    if (quizEndless) {
+        const nextQ = pickNextEndlessVocabQuestion();
+        if (nextQ) {
+            quizQuestions.push(nextQ);
+            currentQuestionIndex++;
+            showQuestion();
+            return;
+        }
+    }
     currentQuestionIndex++;
     if (currentQuestionIndex < quizQuestions.length) {
         showQuestion();
     } else {
-        // Show results
         showResults();
     }
+}
+
+function renderQuizSummaryList(filter = 'all') {
+    const listEl = document.getElementById('quiz-summary-list');
+    if (!listEl) return;
+
+    document.querySelectorAll('.quiz-sum-filter').forEach(btn => {
+        const active = btn.dataset.qfilter === filter;
+        btn.className = active
+            ? 'quiz-sum-filter px-2.5 py-1 rounded-full font-bold bg-slate-900 text-white'
+            : 'quiz-sum-filter px-2.5 py-1 rounded-full font-bold bg-slate-100 text-slate-600 hover:bg-slate-200';
+    });
+
+    const srsStore = typeof getSrs === 'function' ? getSrs() : {};
+    const items = quizSessionResults.filter(r =>
+        filter === 'wrong' ? !r.correct : filter === 'right' ? r.correct : true
+    );
+
+    if (!items.length) {
+        listEl.innerHTML = `<div class="text-center text-xs text-slate-400 py-6 border-2 border-dashed rounded-2xl">${filter === 'wrong' ? '🎉 呢局零錯題，超犀利！' : '暫無符合紀錄'}</div>`;
+        return;
+    }
+
+    listEl.innerHTML = '';
+    items.forEach(item => {
+        const inSrs = Boolean(srsStore && srsStore[item.thai]);
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-2 p-3 rounded-2xl border text-xs ${item.correct ? 'bg-emerald-50/50 border-emerald-100' : 'bg-rose-50/60 border-rose-200'}`;
+        row.innerHTML = `
+            <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span>${item.correct ? '✅' : '❌'}</span>
+                    <span class="thai-font font-black text-base text-slate-900">${escapeSpeakingHtml(item.thai)}</span>
+                    ${item.pronunciation ? `<span class="text-[10px] font-mono text-slate-400">${escapeSpeakingHtml(item.pronunciation)}</span>` : ''}
+                </div>
+                <div class="text-slate-700 font-medium mt-0.5 truncate">${escapeSpeakingHtml(item.traditional)}${item.english ? `<span class="text-slate-500 font-normal ml-1">· ${escapeSpeakingHtml(item.english)}</span>` : ''}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" class="qs-play px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-violet-50">🔊</button>
+                <button type="button" class="qs-srs ${inSrs ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-700' : 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white'}" ${inSrs ? 'disabled' : ''}>${inSrs ? '✓ SRS' : '＋SRS'}</button>
+            </div>`;
+        row.querySelector('.qs-play').onclick = () => { if (typeof playAudio === 'function') playAudio(item.thai); };
+        const sBtn = row.querySelector('.qs-srs');
+        if (sBtn && !inSrs) {
+            sBtn.onclick = () => addQuizWordToSrs(item, sBtn);
+        }
+        listEl.appendChild(row);
+    });
+}
+
+function addAllWrongQuizWordsToSrs() {
+    const wrongs = quizSessionResults.filter(r => !r.correct);
+    let added = 0;
+    wrongs.forEach(w => {
+        if (typeof srsAddWord === 'function') {
+            srsAddWord(w.thai, {
+                meaning: w.traditional || '',
+                english: w.english || '',
+                pron: w.pronunciation || '',
+                category: w.category || '生字庫'
+            });
+            added++;
+        }
+    });
+    const btn = document.getElementById('quiz-bulk-srs-btn');
+    if (btn) {
+        btn.textContent = `✓ 已加入 ${added} 個錯字`;
+        btn.disabled = true;
+        btn.className = 'px-2.5 py-1 rounded-full font-bold bg-emerald-100 text-emerald-700';
+    }
+    renderQuizSummaryList('wrong');
+}
+
+function retryWrongQuizWords() {
+    const wrongs = quizSessionResults.filter(r => !r.correct);
+    if (!wrongs.length) return;
+    startQuiz(wrongs);
 }
 
 function showResults() {
     document.getElementById('quiz-container').classList.add('hidden');
     document.getElementById('quiz-results').classList.remove('hidden');
 
-    const scorePct = Math.round((quizScore / quizQuestions.length) * 100);
-    document.getElementById('results-score').innerText = `${quizScore}/${quizQuestions.length}`;
+    const total = Math.max(1, quizSessionResults.length || quizQuestions.length);
+    const scorePct = quizSessionResults.length ? Math.round((quizScore / total) * 100) : 0;
+    document.getElementById('results-score').innerText = `${quizScore}/${quizSessionResults.length || 0}`;
     document.getElementById('results-percentage').innerText = `${scorePct}%`;
+    const comboEl = document.getElementById('results-best-combo');
+    if (comboEl) comboEl.innerText = quizBestCombo;
+
+    const wrongCount = quizSessionResults.filter(r => !r.correct).length;
+    const bulkBtn = document.getElementById('quiz-bulk-srs-btn');
+    if (bulkBtn) {
+        bulkBtn.classList.toggle('hidden', wrongCount === 0);
+        bulkBtn.disabled = false;
+        bulkBtn.textContent = `📥 錯字全入 SRS (${wrongCount})`;
+        bulkBtn.className = 'px-2.5 py-1 rounded-full font-bold bg-amber-500 hover:bg-amber-600 text-white transition';
+    }
+    const retryBtn = document.getElementById('quiz-retry-wrong-btn');
+    if (retryBtn) {
+        retryBtn.classList.toggle('hidden', wrongCount === 0);
+        retryBtn.textContent = `🔁 再練今局錯題 (${wrongCount})`;
+    }
+
     if (typeof getCutflProgress === 'function' && typeof saveCutflProgress === 'function') {
         const progress = getCutflProgress();
         progress.quiz.attempted += 1;
@@ -1507,19 +1999,21 @@ function showResults() {
     }
 
     const encouragementEl = document.getElementById('results-encouragement');
-    if (scorePct === 100) {
-        encouragementEl.innerText = "Wow! Perfect Score! 💯 Sawatdee khrap! You have absolute mastery over this section!";
+    if (scorePct === 100 && quizSessionResults.length > 0) {
+        encouragementEl.innerText = '💯 全對滿分！記憶力超強，繼續挑戰下一組或者轉「速打泰文」模式！';
     } else if (scorePct >= 80) {
-        encouragementEl.innerText = "Excellent work! 🌟 You are building a very solid foundation in Thai and have excellent understanding of pronunciation and structure.";
+        encouragementEl.innerText = '🌟 做得好好！可以撳「再練今局錯題」清晒剩低幾個弱點字！';
     } else if (scorePct >= 50) {
-        encouragementEl.innerText = "Good job! 👍 Keep practicing. Thai characters and tones can be quite tricky, but you are definitely getting the hang of it!";
+        encouragementEl.innerText = '👍 唔錯呀！答錯嘅字已自動加入 SRS，配合「例句」功能記實佢哋！';
     } else {
-        encouragementEl.innerText = "Don't discourage! 💪 Learning Thai requires a lot of ear-training and repetition. Read through the guidelines again and try the quiz one more time!";
+        encouragementEl.innerText = '💪 加油！建議開住「純泰文模式」＋用 0.75x 慢速聽多兩次，慢慢就愈認愈快！';
     }
+
+    renderQuizSummaryList(wrongCount > 0 ? 'wrong' : 'all');
 }
 
 function restartQuiz() {
-    startQuiz(currentQuizType);
+    startQuiz();
 }
 
 function exitQuiz() {

@@ -1464,84 +1464,119 @@
                 
                 <div class="max-w-xl mx-auto">
                     <!-- Quiz Card: Vocabulary Match -->
-                    <div class="bg-white p-7 sm:p-8 rounded-3xl border-2 border-dashed border-amber-200 hover:border-amber-400 transition flex flex-col justify-between items-center text-center shadow-sm hover:shadow-md cursor-pointer group" onclick="startQuiz('vocab')">
+                    <div class="bg-white p-7 sm:p-8 rounded-3xl border-2 border-dashed border-amber-200 hover:border-amber-400 transition flex flex-col justify-between items-center text-center shadow-sm hover:shadow-md group">
                         <div class="space-y-4 w-full">
                             <div class="w-16 h-14 bg-amber-100 rounded-2xl flex items-center justify-center text-3xl mx-auto group-hover:scale-110 transition-transform">🃏</div>
                             <h4 class="font-extrabold text-slate-800 text-xl">Vocabulary Match</h4>
-                            <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">從 <span class="vocab-bank-total-count">5,387</span> 個生字中隨機抽題；答完每一題，每個選項下方都會標示對應泰文／中英文譯字與發音。</p>
+                            <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">從 <span class="vocab-bank-total-count">5,387</span> 個生字中訓練認字、聽音與打字；答完可即時睇雙語對照與叫 AI 造句。</p>
                             
-                            <!-- Category & Direction Dropdowns -->
-                            <div class="mt-3 text-left space-y-2.5" onclick="event.stopPropagation()">
+                            <!-- Controls -->
+                            <div class="mt-3 text-left space-y-3" onclick="event.stopPropagation()">
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">Quiz Category (詞彙類別)</label>
                                     <select id="quiz-vocab-category" class="w-full p-2.5 border border-amber-100 rounded-xl text-xs bg-slate-50 text-slate-700 outline-none focus:ring-2 focus:ring-amber-500">
                                         <option value="All">All Categories (所有類別)</option>
-                                        <!-- Dynamic categories loaded in app.js -->
                                     </select>
                                 </div>
-                                <div>
-                                    <label class="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">Quiz Direction (出題方向)</label>
-                                    <select id="quiz-vocab-direction" onchange="saveVocabQuizDirection(this.value)" class="w-full p-2.5 border border-amber-100 rounded-xl text-xs bg-slate-50 text-slate-700 outline-none focus:ring-2 focus:ring-amber-500">
-                                        <option value="thai2zh">🇹🇭 泰文題 → 揀中文（答完顯示各選項泰文＋中文）</option>
-                                        <option value="zh2thai">🇭🇰 中文題 → 揀泰文（答完各選項下標示中文譯字）</option>
-                                    </select>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">Mode (練習模式)</label>
+                                        <select id="quiz-vocab-direction" onchange="saveVocabQuizDirection(this.value)" class="w-full p-2.5 border border-amber-100 rounded-xl text-xs bg-slate-50 text-slate-700 outline-none focus:ring-2 focus:ring-amber-500">
+                                            <option value="thai2zh">🇹🇭 泰文 → 揀中英意思</option>
+                                            <option value="zh2thai">🇭🇰 中英意思 → 揀泰文</option>
+                                            <option value="audio2zh">🎧 聽音辨字 → 揀中英意思</option>
+                                            <option value="type_recall">⌨️ 睇意思＋聽音 → 速打泰文</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-slate-400 mb-1 uppercase tracking-wider">Questions (題目數量)</label>
+                                        <select id="quiz-vocab-count" onchange="saveVocabQuizCount(this.value)" class="w-full p-2.5 border border-amber-100 rounded-xl text-xs bg-slate-50 text-slate-700 outline-none focus:ring-2 focus:ring-amber-500">
+                                            <option value="10">10 題 · 快速熱身</option>
+                                            <option value="20">20 題 · 進階練習</option>
+                                            <option value="30">30 題 · 深度刷字</option>
+                                            <option value="endless">♾️ 無盡快刷模式</option>
+                                        </select>
+                                    </div>
                                 </div>
+                                <label class="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50/70 border border-amber-100 cursor-pointer select-none">
+                                    <input id="quiz-thai-only-mode" type="checkbox" checked onchange="saveVocabThaiOnlyMode(this.checked)" class="mt-0.5 accent-amber-500 w-4 h-4 rounded">
+                                    <span class="text-xs text-slate-700 leading-snug">
+                                        <strong class="text-amber-900">純泰文模式（只顯示泰文，隱藏拼音／英文提示）</strong><br>
+                                        <span class="text-[11px] text-slate-500">逼自己直接睇泰文字諗意思，答完先揭曉拼音同中英解釋</span>
+                                    </span>
+                                </label>
                             </div>
                         </div>
-                        <button class="mt-6 w-full py-3 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 transition">Start Challenge</button>
+                        <button type="button" onclick="startQuiz('vocab')" class="mt-6 w-full py-3 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 transition shadow-sm">Start Challenge</button>
                     </div>
                 </div>
             </div>
 
             <!-- Quiz Play Screen -->
-            <div id="quiz-container" class="max-w-2xl mx-auto bg-white p-8 rounded-3xl shadow-sm border-2 border-violet-100 hidden">
-                <!-- Header with Score & Progress -->
-                <div class="flex flex-wrap justify-between items-center gap-2 mb-6">
+            <div id="quiz-container" class="max-w-2xl mx-auto bg-white p-6 sm:p-8 rounded-3xl shadow-sm border-2 border-violet-100 hidden">
+                <!-- Header with Score, Combo & Progress -->
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-5">
                     <div class="flex items-center gap-2">
                         <button type="button" onclick="exitQuiz()" class="text-xs font-bold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg transition">← 返回</button>
                         <span class="text-xs font-bold text-slate-400 uppercase tracking-widest" id="quiz-progress">Question 1 of 10</span>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <button type="button" id="quiz-vocab-dir-toggle" onclick="toggleVocabQuizDirection()" class="hidden text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 px-3 py-1 rounded-full border border-amber-200 transition">⇄ 切換方向</button>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span id="quiz-combo-badge" class="hidden text-xs font-black text-orange-700 bg-orange-50 px-2.5 py-1 rounded-full border border-orange-200">🔥 2 連擊</span>
+                        <button type="button" id="quiz-vocab-dir-toggle" onclick="toggleVocabQuizDirection()" class="text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 px-3 py-1 rounded-full border border-amber-200 transition">⇄ 切換模式</button>
                         <span class="text-xs font-bold text-violet-600 uppercase bg-violet-50 px-3 py-1 rounded-full border border-violet-100" id="quiz-score-badge">Score: 0</span>
+                        <button type="button" id="quiz-end-endless-btn" onclick="showResults()" class="hidden text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1 rounded-full border border-emerald-200 transition">結束並總結</button>
                     </div>
                 </div>
 
                 <!-- Progress Bar -->
-                <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden mb-8">
+                <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden mb-7">
                     <div class="bg-violet-600 h-full transition-all duration-300" id="quiz-progress-bar" style="width: 10%"></div>
                 </div>
 
                 <!-- Question Area -->
-                <div id="quiz-question-container" class="text-center space-y-3 mb-8">
-                    <div class="text-[10px] font-bold text-violet-500 uppercase tracking-wider" id="quiz-type-label">CONSONANT CLASS</div>
-                    <div class="text-6xl font-extrabold text-slate-800 thai-font" id="quiz-target-character">ก</div>
-                    <div class="flex justify-center">
-                        <button type="button" id="quiz-audio-btn" onclick="playQuizTargetAudio()" class="hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-xs font-bold transition">🔊 重聽發音</button>
+                <div id="quiz-question-container" class="text-center space-y-3 mb-7">
+                    <div class="text-[10px] font-bold text-violet-500 uppercase tracking-wider" id="quiz-type-label">VOCABULARY MATCH</div>
+                    <div class="text-5xl sm:text-6xl font-extrabold text-slate-800 thai-font" id="quiz-target-character">ก</div>
+                    <div id="quiz-audio-controls" class="flex flex-wrap justify-center gap-2">
+                        <button type="button" id="quiz-audio-btn" onclick="playQuizTargetAudio(1.0)" class="hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-xs font-bold transition">🔊 重聽發音</button>
+                        <button type="button" id="quiz-audio-slow-btn" onclick="playQuizTargetAudio(0.75)" class="hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 text-xs font-bold transition">🐢 0.75x 慢速</button>
                     </div>
-                    <p class="text-slate-600 text-lg font-medium" id="quiz-question-text">What class of consonant is this character?</p>
+                    <p class="text-slate-600 text-base sm:text-lg font-medium" id="quiz-question-text"></p>
                 </div>
 
-                <!-- Answer Choices Grid -->
-                <div class="grid grid-cols-1 gap-3 mb-8" id="quiz-options">
-                    <!-- Choice buttons will be injected here -->
+                <!-- Answer Choices Grid (MC modes) -->
+                <div class="grid grid-cols-1 gap-3 mb-6" id="quiz-options"></div>
+
+                <!-- Active Recall Typing Panel (type_recall mode) -->
+                <div id="quiz-typing-panel" class="hidden mb-6 space-y-3">
+                    <input id="quiz-type-input" type="text" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitTypedQuizAnswer();}" placeholder="切換泰文鍵盤，輸入對應泰文詞彙（Enter 核對）" class="w-full p-4 border-2 border-slate-200 focus:border-violet-500 rounded-2xl thai-font text-2xl text-center outline-none transition">
+                    <div class="flex flex-wrap justify-center gap-2">
+                        <button type="button" id="quiz-type-hint-btn" onclick="showQuizTypingHint()" class="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition">💡 提示首字</button>
+                        <button type="button" id="quiz-type-giveup-btn" onclick="submitTypedQuizAnswer(true)" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">唔識／睇答案</button>
+                        <button type="button" id="quiz-type-submit-btn" onclick="submitTypedQuizAnswer(false)" class="px-6 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold transition shadow-sm">送出核對 ↵</button>
+                    </div>
+                    <div id="quiz-type-diff" class="hidden p-3.5 rounded-2xl bg-slate-50 border text-sm text-center space-y-1.5"></div>
                 </div>
 
                 <!-- Feedback Area (Initially Hidden) -->
-                <div id="quiz-feedback" class="p-4 rounded-2xl mb-8 hidden border transition-all duration-300">
+                <div id="quiz-feedback" class="p-4 rounded-2xl mb-6 hidden border transition-all duration-300 space-y-3">
                     <div class="flex gap-3 items-start">
                         <div class="text-2xl" id="quiz-feedback-emoji">✅</div>
-                        <div>
-                            <div class="font-bold text-slate-800" id="quiz-feedback-title">Correct!</div>
-                            <p class="text-xs text-slate-500 mt-1" id="quiz-feedback-explanation">ก is Ko Kai (chicken). It is classified as Mid Class.</p>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="font-bold text-slate-800" id="quiz-feedback-title">Correct!</div>
+                                <button type="button" id="quiz-ai-example-btn" onclick="generateQuizAiExamples()" class="px-3 py-1 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition shrink-0">🤖 例句（正式＋口語）</button>
+                            </div>
+                            <p class="text-xs text-slate-600 mt-1 leading-relaxed" id="quiz-feedback-explanation"></p>
                         </div>
                     </div>
+                    <div id="quiz-ai-examples" class="hidden pt-2 border-t border-slate-200/70 space-y-2 text-xs"></div>
                 </div>
 
                 <!-- Footer Control Buttons -->
                 <div class="flex justify-end">
                     <button id="quiz-next-btn" onclick="nextQuestion()" class="px-6 py-3 bg-violet-600 text-white rounded-xl font-bold hover:bg-violet-700 transition flex items-center gap-2" style="display:none">
-                        <span>Next Question</span>
+                        <span id="quiz-next-btn-label">Next Question</span>
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
                         </svg>
@@ -1549,32 +1584,48 @@
                 </div>
             </div>
 
-            <!-- Quiz Results Screen -->
-            <div id="quiz-results" class="max-w-md mx-auto bg-white p-8 rounded-3xl shadow-sm border-2 border-violet-100 text-center space-y-6 hidden">
-                <div class="text-6xl">🏆</div>
-                <div class="space-y-2">
-                    <h3 class="text-2xl font-bold text-slate-800">Challenge Completed!</h3>
-                    <p class="text-slate-500 text-sm">Amazing effort! Here's how you performed:</p>
+            <!-- Quiz Results & Session Summary Screen -->
+            <div id="quiz-results" class="max-w-2xl mx-auto bg-white p-6 sm:p-8 rounded-3xl shadow-sm border-2 border-violet-100 text-center space-y-6 hidden">
+                <div class="text-5xl">🏆</div>
+                <div class="space-y-1.5">
+                    <h3 class="text-2xl font-extrabold text-slate-800">Challenge Completed!</h3>
+                    <p class="text-slate-500 text-sm" id="results-encouragement">Excellent work!</p>
                 </div>
 
                 <!-- Score Summary Cards -->
-                <div class="bg-slate-50 p-6 rounded-2xl border flex items-center justify-around">
+                <div class="bg-slate-50 p-5 rounded-2xl border grid grid-cols-3 gap-2">
                     <div>
-                        <div class="text-3xl font-extrabold text-violet-600" id="results-score">8/10</div>
-                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1">Questions Correct</div>
+                        <div class="text-2xl sm:text-3xl font-extrabold text-violet-600" id="results-score">8/10</div>
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1">答對題數</div>
                     </div>
-                    <div class="border-l h-10 border-slate-200"></div>
+                    <div class="border-x border-slate-200">
+                        <div class="text-2xl sm:text-3xl font-extrabold text-amber-500" id="results-percentage">80%</div>
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1">準確率</div>
+                    </div>
                     <div>
-                        <div class="text-3xl font-extrabold text-amber-500" id="results-percentage">80%</div>
-                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1">Accuracy</div>
+                        <div class="text-2xl sm:text-3xl font-extrabold text-orange-500" id="results-best-combo">0</div>
+                        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1">🔥 最高連擊</div>
                     </div>
                 </div>
 
-                <p class="text-sm font-medium text-slate-600 px-4" id="results-encouragement">Excellent work! You are building a strong foundation in Thai pronunciation and structure.</p>
+                <!-- Session Word Summary Card -->
+                <div class="text-left space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="text-sm font-black text-slate-800">📋 今局生字總結卡</h4>
+                        <div class="flex flex-wrap gap-1.5 text-[11px]">
+                            <button type="button" onclick="renderQuizSummaryList('all')" data-qfilter="all" class="quiz-sum-filter px-2.5 py-1 rounded-full font-bold bg-slate-900 text-white">全部</button>
+                            <button type="button" onclick="renderQuizSummaryList('wrong')" data-qfilter="wrong" class="quiz-sum-filter px-2.5 py-1 rounded-full font-bold bg-slate-100 text-slate-600">❌ 答錯</button>
+                            <button type="button" onclick="renderQuizSummaryList('right')" data-qfilter="right" class="quiz-sum-filter px-2.5 py-1 rounded-full font-bold bg-slate-100 text-slate-600">✅ 答對</button>
+                            <button type="button" id="quiz-bulk-srs-btn" onclick="addAllWrongQuizWordsToSrs()" class="hidden px-2.5 py-1 rounded-full font-bold bg-amber-500 hover:bg-amber-600 text-white transition">📥 錯字全入 SRS</button>
+                        </div>
+                    </div>
+                    <div id="quiz-summary-list" class="max-h-72 overflow-y-auto space-y-2 pr-1"></div>
+                </div>
 
-                <div class="flex gap-3">
-                    <button onclick="restartQuiz()" class="flex-1 py-3 bg-violet-600 text-white rounded-xl font-bold hover:bg-violet-700 transition shadow-lg shadow-violet-100">Try Again</button>
-                    <button onclick="exitQuiz()" class="flex-1 py-3 bg-slate-100 text-slate-700 rounded-xl font-bold hover:bg-slate-200 transition border">Quit Arena</button>
+                <div class="flex flex-wrap gap-2.5">
+                    <button type="button" id="quiz-retry-wrong-btn" onclick="retryWrongQuizWords()" class="hidden flex-1 py-3 bg-rose-500 text-white rounded-xl font-bold hover:bg-rose-600 transition shadow-sm">🔁 再練今局錯題</button>
+                    <button type="button" onclick="restartQuiz()" class="flex-1 py-3 bg-violet-600 text-white rounded-xl font-bold hover:bg-violet-700 transition shadow-lg shadow-violet-100">Try Again</button>
+                    <button type="button" onclick="exitQuiz()" class="flex-1 py-3 bg-slate-100 text-slate-700 rounded-xl font-bold hover:bg-slate-200 transition border">返回設定</button>
                 </div>
             </div>
         </section>
@@ -1690,7 +1741,7 @@
     <script src="cutfl-data.js?v=20261214d"></script>
     <script src="thai-enhancements-data.js?v=20261214d"></script>
     <script src="thai-tts.js?v=20261214d"></script>
-    <script src="app.js?v=20261214d"></script>
+    <script src="app.js?v=20261221a"></script>
     <script src="cutfl.js?v=20261214d"></script>
     <script src="learning-system.js?v=20261214d"></script>
     <script src="news.js?v=20261214d"></script>
