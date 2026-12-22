@@ -1,0 +1,26 @@
+{
+  "name": "ThaiChat · 泰語拍檔",
+  "short_name": "ThaiChat",
+  "description": "WhatsApp 風格嘅獨立 AI 泰文拍檔聊天 App，隨時同地道泰國人及 CU-TFL 考官練泰文口語同打字。",
+  "start_url": "./buddy-app.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#075e54",
+  "theme_color": "#075e54",
+  "lang": "zh-HK",
+  "icons": [
+    {
+      "src": "./buddy-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./buddy-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

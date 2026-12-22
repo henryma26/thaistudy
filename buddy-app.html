@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+    <title>ThaiChat · 泰語拍檔</title>
+    <meta name="description" content="WhatsApp 風格嘅獨立 AI 泰文拍檔聊天 App，隨時同地道泰國人及 CU-TFL 考官練泰文口語同打字。">
+    <meta name="theme-color" content="#075e54">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ThaiChat">
+    <link rel="manifest" href="./buddy-manifest.json">
+    <link rel="apple-touch-icon" href="./buddy-icon-192.png">
+    <link rel="icon" type="image/png" href="./buddy-icon-192.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&family=Sarabun:wght@400;600;700&display=swap');
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overscroll-behavior: none;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans HK', sans-serif;
+            background: #075e54;
+        }
+        .thai-font {
+            font-family: 'Sarabun', 'Noto Sans Thai', sans-serif;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .wa-header { background: #075e54; }
+        .wa-wallpaper {
+            background-color: #efeae2;
+            background-image:
+                radial-gradient(rgba(7, 94, 84, 0.045) 1.5px, transparent 1.5px),
+                radial-gradient(rgba(18, 140, 126, 0.04) 1.5px, transparent 1.5px);
+            background-size: 28px 28px;
+            background-position: 0 0, 14px 14px;
+        }
+        .wa-bubble-in {
+            background: #ffffff;
+            border-radius: 0 14px 14px 14px;
+            box-shadow: 0 1px 1px rgba(11, 20, 26, 0.08);
+        }
+        .wa-bubble-out {
+            background: #d9fdd3;
+            border-radius: 14px 0 14px 14px;
+            box-shadow: 0 1px 1px rgba(11, 20, 26, 0.08);
+        }
+        .wa-bubble-out-formal {
+            background: #e0e7ff;
+            border-radius: 14px 0 14px 14px;
+            box-shadow: 0 1px 1px rgba(11, 20, 26, 0.08);
+        }
+        .safe-top { padding-top: env(safe-area-inset-top, 0px); }
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    </style>
+</head>
+<body class="bg-[#075e54] md:bg-slate-200 md:flex md:items-center md:justify-center">
+
+    <!-- App Shell (full screen on mobile, WhatsApp Web-like split view on desktop) -->
+    <div id="wa-shell" class="w-full h-[100dvh] md:h-[94dvh] md:max-w-5xl md:rounded-2xl md:shadow-2xl overflow-hidden flex bg-white relative">
+
+        <!-- LEFT: WhatsApp Chats List View -->
+        <aside id="wa-list-view" class="w-full md:w-[360px] md:shrink-0 h-full flex flex-col bg-white md:border-r md:border-slate-200 relative z-10">
+            <!-- Top Green Bar -->
+            <header class="wa-header safe-top text-white px-4 pt-3 pb-3 flex items-center justify-between gap-2 shrink-0 shadow-sm">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <img src="./buddy-icon-192.png" alt="ThaiChat" class="w-8 h-8 rounded-lg shrink-0">
+                    <div class="min-w-0">
+                        <h1 class="font-bold text-[19px] leading-tight tracking-tight truncate">ThaiChat</h1>
+                        <div class="text-[10px] text-emerald-200 truncate">泰語拍檔 · 即開即傾</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="openVocabBankModal()" title="生字庫" class="p-2 rounded-full hover:bg-white/10 active:bg-white/20 text-base relative">
+                        📚
+                        <span class="vocab-bank-nav-badge hidden absolute top-0.5 right-0.5 px-1 rounded-full bg-amber-400 text-slate-900 text-[9px] font-black"></span>
+                    </button>
+                    <button type="button" onclick="openTtsSettingsModal()" title="語音設定" class="p-2 rounded-full hover:bg-white/10 active:bg-white/20 text-base">🔊</button>
+                    <button type="button" onclick="openWaDrawer('slangs')" title="最新潮語速查" class="p-2 rounded-full hover:bg-white/10 active:bg-white/20 text-base">🔥</button>
+                    <button type="button" onclick="openWaDrawer('settings')" title="API 與設定" class="p-2 rounded-full hover:bg-white/10 active:bg-white/20 text-base">⚙️</button>
+                </div>
+            </header>
+
+            <!-- Install PWA Banner (shown only when not in standalone mode) -->
+            <div id="wa-install-banner" class="hidden bg-emerald-50 border-b border-emerald-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-emerald-950 shrink-0">
+                <div class="min-w-0">
+                    <div class="font-bold">📲 加到手機主畫面，當 App 一撳即開！</div>
+                    <div id="wa-install-hint" class="text-[11px] text-emerald-800/80 mt-0.5">無網址列・同 WhatsApp 一樣全螢幕</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="wa-install-btn" onclick="triggerWaInstall()" class="hidden px-3 py-1.5 bg-[#00a884] text-white rounded-full font-bold text-[11px]">安裝</button>
+                    <button type="button" onclick="dismissWaInstallBanner()" class="text-slate-400 hover:text-slate-700 px-1 text-sm">✕</button>
+                </div>
+            </div>
+
+            <!-- API Key Warning (if missing) -->
+            <div id="wa-key-banner" class="hidden bg-amber-50 border-b border-amber-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-amber-900 shrink-0">
+                <span>⚠️ 尚未設定 DeepSeek API Key</span>
+                <button type="button" onclick="openWaDrawer('settings')" class="px-3 py-1 bg-amber-500 text-white rounded-full font-bold text-[11px]">立即設定</button>
+            </div>
+
+            <!-- Search Bar -->
+            <div class="px-3 py-2 bg-white border-b border-slate-100 shrink-0">
+                <div class="flex items-center gap-2 bg-[#f0f2f5] rounded-full px-3.5 py-1.5">
+                    <span class="text-slate-400 text-sm">🔍</span>
+                    <input id="wa-search-input" type="text" oninput="renderWaChatList()" placeholder="搜尋泰語拍檔角色或對話…" class="w-full bg-transparent text-sm outline-none text-slate-700 placeholder:text-slate-400">
+                </div>
+            </div>
+
+            <!-- Mini Stats Strip -->
+            <div class="px-4 py-1.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between text-[11px] text-slate-500 shrink-0">
+                <span>⌨️ 今日 <strong id="wa-stat-chars" class="text-emerald-700">0</strong> 字 · 平均 <strong id="wa-stat-cpm" class="text-cyan-700">--</strong></span>
+                <a href="./index.html" class="font-bold text-slate-500 hover:text-[#075e54]">← 返回備考中心</a>
+            </div>
+
+            <!-- Chat Rows List -->
+            <div id="wa-chat-list" class="flex-1 overflow-y-auto divide-y divide-slate-100"></div>
+
+            <!-- Floating New Persona Button -->
+            <button type="button" onclick="openWaPersonaModal(false)" title="新增自訂泰文角色" class="absolute right-4 bottom-5 w-14 h-14 rounded-2xl bg-[#00a884] hover:bg-[#008f72] active:scale-95 text-white shadow-lg flex items-center justify-center text-2xl font-bold transition safe-bottom">
+                ＋
+            </button>
+        </aside>
+
+        <!-- RIGHT: WhatsApp Active Chat View -->
+        <main id="wa-chat-view" class="hidden md:flex flex-col flex-1 h-full min-w-0 bg-[#efeae2] relative">
+            <!-- Sticky Chat Header -->
+            <header class="wa-header safe-top text-white px-2 sm:px-3 pt-2.5 pb-2.5 flex items-center justify-between gap-2 shrink-0 shadow-sm z-20">
+                <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
+                    <button type="button" onclick="backToWaList()" class="md:hidden p-1.5 rounded-full hover:bg-white/10 active:bg-white/20 text-xl leading-none shrink-0" aria-label="返回">←</button>
+                    <div id="wa-chat-avatar" onclick="openWaPersonaModal(true)" class="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center text-xl shrink-0 cursor-pointer">🧋</div>
+                    <div onclick="openWaPersonaModal(true)" class="min-w-0 flex-1 cursor-pointer">
+                        <div class="flex items-center gap-1.5">
+                            <h2 id="wa-chat-name" class="font-bold text-[15px] sm:text-base truncate thai-font leading-tight">พี่มิ้นท์</h2>
+                            <span id="wa-chat-badge" class="hidden shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-full bg-indigo-400/90 text-white">正式考場</span>
+                        </div>
+                        <div id="wa-chat-status" class="text-[11px] text-emerald-200 truncate leading-tight mt-0.5">在線 · 地道曼谷口語</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-0.5 shrink-0">
+                    <button id="wa-zh-toggle-btn" type="button" onclick="toggleWaAllZh()" title="顯示／隱藏所有中譯" class="p-2 rounded-full hover:bg-white/10 active:bg-white/20 text-base">👁️</button>
+                    <button type="button" onclick="openWaDrawer('slangs')" title="潮語庫" class="p-2 rounded-full hover:bg-white/10 active:bg-white/20 text-base">🔥</button>
+                    <button type="button" onclick="toggleWaMenu(event)" title="更多選項" class="p-2 rounded-full hover:bg-white/10 active:bg-white/20 text-lg font-bold leading-none">⋮</button>
+                </div>
+            </header>
+
+            <!-- Dropdown Menu (⋮) -->
+            <div id="wa-more-menu" class="hidden fixed md:absolute right-2 top-16 w-52 bg-white rounded-xl shadow-xl border border-slate-100 py-1.5 z-50 text-sm text-slate-700">
+                <button type="button" onclick="closeWaMenu(); openWaPersonaModal(true);" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5">✏️ 編輯角色設定</button>
+                <button type="button" onclick="closeWaMenu(); openVocabBankModal();" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5">📚 打開生字庫</button>
+                <button type="button" onclick="closeWaMenu(); openTtsSettingsModal();" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5">🔊 語音播放設定</button>
+                <button type="button" onclick="closeWaMenu(); toggleWaAutoplay();" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center justify-between">
+                    <span>🎧 自動播音</span>
+                    <span id="wa-menu-autoplay" class="text-xs font-bold text-slate-400">關</span>
+                </button>
+                <button type="button" onclick="closeWaMenu(); openWaDrawer('keyboard');" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5">⌨️ 泰文鍵盤參考圖</button>
+                <button type="button" onclick="closeWaMenu(); clearWaCurrentChat();" class="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-rose-600 flex items-center gap-2.5">↻ 重開呢個對話</button>
+                <div class="border-t my-1"></div>
+                <a href="./thai-buddy.html" class="w-full text-left px-4 py-2 hover:bg-slate-50 text-xs text-slate-500 flex items-center gap-2.5">💻 切換桌面版泰語拍檔</a>
+                <a href="./index.html" class="w-full text-left px-4 py-2 hover:bg-slate-50 text-xs text-slate-500 flex items-center gap-2.5">🏠 返回 thaistudy 主站</a>
+            </div>
+
+            <!-- Message Feed (WhatsApp doodle wallpaper) -->
+            <div id="wa-messages" class="flex-1 overflow-y-auto px-3 sm:px-5 py-3 space-y-2.5 wa-wallpaper"></div>
+
+            <!-- Typing Inspiration / Quick Replies Strip -->
+            <div id="wa-quick-replies" class="hidden bg-[#f0f2f5]/95 border-t border-slate-200/70 px-2.5 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"></div>
+
+            <!-- Collapsible Starter Topics Drawer -->
+            <div id="wa-topics-bar" class="hidden bg-white border-t border-slate-200 px-3 py-2.5 shrink-0">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-bold text-slate-500">💡 揀個話題即刻開局</span>
+                    <button type="button" onclick="toggleWaTopics()" class="text-xs text-slate-400 hover:text-slate-700 font-bold">收起 ✕</button>
+                </div>
+                <div id="wa-topics-list" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <!-- Sticky Bottom WhatsApp Composer -->
+            <form onsubmit="sendWaMessage(event)" class="bg-[#f0f2f5] safe-bottom px-2 pt-2 pb-2 flex items-end gap-2 shrink-0 border-t border-slate-200/60">
+                <div class="flex-1 bg-white rounded-3xl px-2 py-1.5 flex items-end gap-1 shadow-xs border border-slate-200/60 min-w-0">
+                    <button type="button" onclick="toggleWaTopics()" title="話題靈感" class="p-1.5 text-slate-500 hover:text-amber-500 text-lg leading-none shrink-0">💡</button>
+                    <textarea id="wa-input" rows="1" oninput="handleWaInputResizeAndTyping()" placeholder="用泰文打字傾偈…" class="flex-1 thai-font text-[16px] leading-snug bg-transparent outline-none resize-none max-h-28 py-1 px-1 text-slate-800 placeholder:text-slate-400 min-w-0"></textarea>
+                    <span id="wa-live-cpm" class="hidden sm:inline-block text-[10px] font-bold text-emerald-700 px-1.5 pb-1.5 shrink-0"></span>
+                </div>
+                <button id="wa-send-btn" type="submit" aria-label="送出" class="w-11 h-11 rounded-full bg-[#00a884] hover:bg-[#008f72] active:scale-95 text-white shadow-md flex items-center justify-center shrink-0 transition disabled:opacity-50">
+                    <svg class="w-5 h-5 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                    </svg>
+                </button>
+            </form>
+        </main>
+    </div>
+
+    <!-- Bottom Sheet / Drawer Overlay (Slangs / Settings / Keyboard) -->
+    <div id="wa-drawer-overlay" onclick="if(event.target===this) closeWaDrawer()" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl max-h-[82dvh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-5 py-3.5 bg-[#075e54] text-white flex items-center justify-between shrink-0">
+                <h3 id="wa-drawer-title" class="font-bold text-base">🔥 最新泰國潮語</h3>
+                <button type="button" onclick="closeWaDrawer()" class="text-white/80 hover:text-white font-bold text-lg px-1">✕</button>
+            </div>
+            <div id="wa-drawer-body" class="p-4 overflow-y-auto flex-1 space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- Persona Creator / Editor Modal -->
+    <div id="wa-persona-modal" onclick="if(event.target===this) closeWaPersonaModal()" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
+            <div class="px-5 py-3.5 bg-[#075e54] text-white flex items-center justify-between shrink-0">
+                <h3 id="wpm-title" class="font-bold text-base">✨ 新增泰語拍檔角色</h3>
+                <button type="button" onclick="closeWaPersonaModal()" class="text-white/80 hover:text-white font-bold text-lg">✕</button>
+            </div>
+            <form onsubmit="saveWaPersonaFromModal(event)" class="p-5 space-y-3.5 overflow-y-auto flex-1 safe-bottom">
+                <input type="hidden" id="wpm-mode" value="">
+                <div class="grid grid-cols-4 gap-3">
+                    <div class="col-span-1">
+                        <label class="block text-xs font-bold text-slate-500 mb-1">頭像</label>
+                        <input id="wpm-avatar" type="text" maxlength="4" class="w-full p-2.5 border rounded-xl text-center text-xl" value="😎">
+                    </div>
+                    <div class="col-span-3">
+                        <label class="block text-xs font-bold text-slate-500 mb-1">泰文暱稱（必填）</label>
+                        <input id="wpm-name" type="text" placeholder="例：พี่นนท์ (Phi Non)" required class="w-full p-2.5 border rounded-xl text-sm thai-font">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">角色身份與背景（必填）</label>
+                    <input id="wpm-role" type="text" placeholder="例：曼谷 Ari 區咖啡店老闆・熟泰國潮牌" required class="w-full p-2.5 border rounded-xl text-sm">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">年齡／城市</label>
+                        <input id="wpm-age" type="text" placeholder="例：27 歲 · 曼谷人" class="w-full p-2.5 border rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">語氣／潮語濃度</label>
+                        <select id="wpm-slang" class="w-full p-2.5 border rounded-xl text-sm bg-white">
+                            <option value="formal">🎓 CU-TFL 正式考試語氣</option>
+                            <option value="light">輕度口語</option>
+                            <option value="medium" selected>地道曼谷日常（推薦）</option>
+                            <option value="high">🔥 重度最新潮語</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">稱呼與語氣風格</label>
+                    <input id="wpm-tone" type="text" class="w-full p-2.5 border rounded-xl text-sm thai-font">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">熟知話題與興趣</label>
+                    <input id="wpm-interests" type="text" class="w-full p-2.5 border rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">額外性格設定（可選）</label>
+                    <textarea id="wpm-note" rows="2" class="w-full p-2.5 border rounded-xl text-sm"></textarea>
+                </div>
+                <div class="flex items-center justify-between pt-2">
+                    <button id="wpm-delete-btn" type="button" onclick="deleteWaCurrentPersona()" class="hidden px-4 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 rounded-xl">刪除角色</button>
+                    <div class="flex gap-2 ml-auto">
+                        <button type="button" onclick="closeWaPersonaModal()" class="px-4 py-2.5 bg-slate-100 rounded-xl text-sm font-bold text-slate-600">取消</button>
+                        <button type="submit" class="px-5 py-2.5 bg-[#00a884] text-white rounded-xl text-sm font-black hover:bg-[#008f72]">儲存</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="vocabulary.js?v=20261222a"></script>
+    <script src="vocab-bank.js?v=20261222a"></script>
+    <script src="thai-tts.js?v=20261222a"></script>
+    <script src="buddy-app.js?v=20261222a"></script>
+</body>
+</html>
