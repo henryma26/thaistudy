@@ -357,7 +357,7 @@ const vocabularyDataList = [
     {"thai":"เนื้อ","english":"meat","traditional":"肉","pronunciation":"","category":"生字庫"},
     {"thai":"ซาก","english":"dead body","traditional":"殘骸","pronunciation":"","category":"生字庫","remark":"人的遺體 但帶有貶義"},
     {"thai":"พูดถึง","english":"speaking of","traditional":"談及, 提到","pronunciation":"","category":"生字庫"},
-    {"thai":"มนุษย์","english":"human","traditional":"人類","pronunciation":"麥noot","category":"生字庫","remark":"讀 麥noot"},
+    {"thai":"มนุษย์","english":"human","traditional":"人類","pronunciation":"問noot","category":"生字庫","remark":"讀 問noot"},
     {"thai":"ยืนยัน","english":"confirm","traditional":"確認","pronunciation":"","category":"生字庫"},
     {"thai":"ใบเกิด","english":"certificate of birth","traditional":"出生證明","pronunciation":"","category":"生字庫"},
     {"thai":"ระคายหู","english":"irritating","traditional":"刺痛","pronunciation":"","category":"生字庫"},
@@ -5566,5 +5566,17 @@ const vocabularyDataList = [
     {"thai":"ยังไม่เคย","english":"still never have","traditional":"仍然未曾","pronunciation":"","category":"💬 AI 對話新字"},
     {"thai":"ขึ้นต้น","english":"to begin; start","traditional":"開首","pronunciation":"","category":"✨ 自訂新字","remark":"句子開頭"},
     {"thai":"ขัดแย้ง","english":"contradict; conflict","traditional":"轉折、矛盾","pronunciation":"khat yaeng","category":"🇹🇭 泰語拍檔潮語","remark":"用嚟講句子前後有對比，好常用"},
-    {"thai":"แอบติดตาม","english":"secretly follow","traditional":"偷偷追蹤/悄悄關注","pronunciation":"aep tit taam","category":"🇹🇭 泰語拍檔潮語","remark":"廣東話「偷偷追」咁解，好口語"}
+    {"thai":"แอบติดตาม","english":"secretly follow","traditional":"偷偷追蹤/悄悄關注","pronunciation":"aep tit taam","category":"🇹🇭 泰語拍檔潮語","remark":"廣東話「偷偷追」咁解，好口語"},
+    {"thai":"ข่าว","english":"news","traditional":"新聞；名詞，係 มี 嘅賓語","pronunciation":"khàao","category":"💬 AI 對話新字"},
+    {"thai":"มี","english":"to have; there is","traditional":"有；動詞","pronunciation":"mii","category":"💬 AI 對話新字"},
+    {"thai":"ในไทย","english":"in Thailand","traditional":"喺泰國；地點詞組","pronunciation":"nai thai","category":"💬 AI 對話新字"},
+    {"thai":"ตอบโต้","english":"respond; retaliate; fight back","traditional":"合埋一齊係一個複合動詞，意思係「回應、反擊、還擊」","pronunciation":"tòop tôo","category":"💬 AI 對話新字"},
+    {"thai":"ตอบกลับ","english":"reply; respond","traditional":"回覆","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"ค้ามนุษย์","english":"human trafficking","traditional":"合埋係「買賣人口」，即人口販賣","pronunciation":"kháa manút","category":"💬 AI 對話新字"},
+    {"thai":"การค้ามนุษย์","english":"human trafficking","traditional":"人口販賣行為，加 การ 變名詞","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"ผู้ค้ามนุษย์","english":"human trafficker","traditional":"人口販子，ผู้ = 人","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"เพื่อ","english":"for; in order to","traditional":"為了","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"หมวด","english":"category; section; division","traditional":"名詞，意思係「類、組、部門、章節」；用嚟講分類或者行政單位","pronunciation":"mùat","category":"💬 AI 對話新字"},
+    {"thai":"ประเภท","english":"type; category","traditional":"類型","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"หมวดหมู่","english":"category; classification","traditional":"類別、分類，หมวด＋หมู่ 併埋","pronunciation":"","category":"💬 AI 對話新字"}
 ];
