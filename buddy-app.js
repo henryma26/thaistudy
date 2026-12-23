@@ -569,7 +569,14 @@ function waRenderMessages() {
                     spk.textContent = '🔊';
                     spk.className = 'ml-1.5';
                     spk.onclick = () => waPlayAudio(m.polish.natural_th);
+                    const expBtn = document.createElement('button');
+                    expBtn.type = 'button';
+                    expBtn.textContent = '🔍';
+                    expBtn.title = '即時拆解呢句';
+                    expBtn.className = 'ml-1 text-[11px] opacity-75 hover:opacity-100';
+                    expBtn.onclick = () => openWaExplain(m.polish.natural_th, true);
                     row.appendChild(spk);
+                    row.appendChild(expBtn);
                     row.appendChild(makeRetry());
                     coach.appendChild(row);
                 }
@@ -620,8 +627,14 @@ function waRenderMessages() {
             zBtn.className = 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-bold active:bg-slate-200';
             zBtn.textContent = '中譯';
             zBtn.onclick = () => zhDiv.classList.toggle('hidden');
+            const exBtn = document.createElement('button');
+            exBtn.type = 'button';
+            exBtn.className = 'px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold active:bg-blue-100';
+            exBtn.textContent = '🔍 拆解';
+            exBtn.onclick = () => openWaExplain(m.th, true);
             actions.appendChild(aBtn);
             actions.appendChild(zBtn);
+            actions.appendChild(exBtn);
             meta.appendChild(actions);
 
             const timeSpan = document.createElement('span');
@@ -1140,6 +1153,182 @@ function deleteWaCurrentPersona() {
     waRenderMessages();
 }
 
+// ---------- Sentence Breakdown Sheet (句子拆解) ----------
+const WA_EXPLAIN_HISTORY_KEY = 'thai_chat_explain_history_v1';
+const WA_EXPLAIN_SYSTEM = `你是泰文老師。學生是香港人，母語廣東話，正在備考 CU-TFL 同時練習日常泰文交流。
+學生會貼泰文句子／詞彙，或者就上一句追問。
+用繁體中文、廣東話口吻回答。如果係新句子，請按這個次序簡潔清晰回答：
+1. 整句意思：一句講完。
+2. 逐個詞或詞組：泰文、羅馬拼音、意思、喺句入面做咩角色（可用 **粗體** 標示重點泰文詞）。
+3. 語序／口語重點：一至三句，只講呢句真正要注意嘅位（例如口語縮寫、語氣詞、倒裝、正式 vs 口語分別）。
+追問就直接答，唔好重覆成篇。唔好聲稱自己聽過錄音。`;
+
+let waExplainHistory = [];
+let waExplainBusy = false;
+
+function waLoadExplainHistory() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(WA_EXPLAIN_HISTORY_KEY) || '[]');
+        waExplainHistory = Array.isArray(saved) ? saved.slice(-24) : [];
+    } catch (e) {
+        waExplainHistory = [];
+    }
+}
+
+function waSaveExplainHistory() {
+    try {
+        localStorage.setItem(WA_EXPLAIN_HISTORY_KEY, JSON.stringify(waExplainHistory.slice(-24)));
+    } catch (e) {}
+}
+
+function waFormatExplainMarkdown(text) {
+    let html = waEsc(text);
+    html = html.replace(/\*\*(.+?)\*\*/g, '<strong class="font-bold text-slate-900">$1</strong>');
+    html = html.replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-[12px]">$1</code>');
+    html = html.replace(/^### (.+)$/gm, '<div class="font-black text-blue-800 mt-2 mb-0.5">$1</div>');
+    html = html.replace(/^## (.+)$/gm, '<div class="font-black text-blue-900 mt-2 mb-0.5">$1</div>');
+    html = html.replace(/^\d+\.\s+/gm, (m) => `<span class="font-black text-blue-700">${m}</span>`);
+    html = html.replace(/\n/g, '<br>');
+    return html;
+}
+
+function waRenderExplainMessages() {
+    const box = document.getElementById('wa-explain-messages');
+    if (!box) return;
+    box.innerHTML = '';
+
+    if (!waExplainHistory.length) {
+        const intro = document.createElement('div');
+        intro.className = 'bg-white border border-slate-200 rounded-2xl rounded-tl-none p-3.5 text-xs text-slate-600 leading-relaxed max-w-[92%] shadow-xs';
+        intro.innerHTML = '喺傾偈時撳任何訊息下面嘅 <strong class="text-blue-700">「🔍 拆解」</strong> 就會即刻自動拆開嚟講！<br>亦可以直接喺下面貼上任何泰文字／句子，或者繼續追問用法。';
+        box.appendChild(intro);
+        return;
+    }
+
+    waExplainHistory.forEach(msg => {
+        const row = document.createElement('div');
+        if (msg.role === 'user') {
+            row.className = 'ml-auto max-w-[88%] bg-blue-600 text-white rounded-2xl rounded-tr-none px-3.5 py-2.5 text-[14px] thai-font whitespace-pre-wrap break-words shadow-xs';
+            row.textContent = msg.content;
+        } else {
+            row.className = 'max-w-[94%] bg-white border border-slate-200 rounded-2xl rounded-tl-none px-3.5 py-2.5 text-[13px] text-slate-700 leading-relaxed shadow-xs';
+            row.innerHTML = waFormatExplainMarkdown(msg.content);
+            if (typeof attachAiChatVocabBar === 'function') {
+                attachAiChatVocabBar(row, msg.content, '💬 AI 對話新字');
+            }
+        }
+        box.appendChild(row);
+    });
+    box.scrollTop = box.scrollHeight;
+}
+
+function openWaExplain(prefillText = '', autoSend = false) {
+    const ov = document.getElementById('wa-explain-overlay');
+    const input = document.getElementById('wa-explain-input');
+    if (!ov) return;
+    ov.classList.remove('hidden');
+    waRenderExplainMessages();
+
+    if (prefillText && input) {
+        input.value = String(prefillText).trim();
+        input.style.height = 'auto';
+        input.style.height = `${Math.min(96, input.scrollHeight)}px`;
+        if (autoSend) {
+            sendWaExplainMessage();
+            return;
+        }
+    }
+    setTimeout(() => input?.focus(), 60);
+}
+
+function closeWaExplain() {
+    document.getElementById('wa-explain-overlay')?.classList.add('hidden');
+}
+
+function clearWaExplainChat() {
+    waExplainHistory = [];
+    waSaveExplainHistory();
+    waRenderExplainMessages();
+}
+
+async function sendWaExplainMessage(event) {
+    if (event) event.preventDefault();
+    if (waExplainBusy) return;
+    const input = document.getElementById('wa-explain-input');
+    const sendBtn = document.getElementById('wa-explain-send-btn');
+    const box = document.getElementById('wa-explain-messages');
+    const text = (input?.value || '').trim();
+    if (!text) return;
+
+    const apiKey = waReadKey();
+    if (!apiKey) {
+        closeWaExplain();
+        openWaDrawer('settings');
+        return;
+    }
+
+    if (input) {
+        input.value = '';
+        input.style.height = 'auto';
+    }
+    waExplainHistory.push({ role: 'user', content: text });
+    waSaveExplainHistory();
+    waRenderExplainMessages();
+
+    const loading = document.createElement('div');
+    loading.id = 'wa-explain-loading';
+    loading.className = 'max-w-[80%] bg-blue-50 border border-blue-200 text-blue-700 rounded-2xl rounded-tl-none px-3.5 py-2 text-xs font-bold animate-pulse';
+    loading.textContent = '⏳ 拆解緊，請稍候…';
+    box?.appendChild(loading);
+    if (box) box.scrollTop = box.scrollHeight;
+
+    waExplainBusy = true;
+    if (sendBtn) sendBtn.disabled = true;
+
+    try {
+        const messages = [{ role: 'system', content: WA_EXPLAIN_SYSTEM }].concat(waExplainHistory.slice(-12));
+        const res = await fetch('https://api.deepseek.com/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+            body: JSON.stringify({
+                model: 'deepseek-flash',
+                messages,
+                temperature: 0.4,
+                thinking: { type: 'disabled' }
+            })
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error?.message || `DeepSeek HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        const msg = data.choices?.[0]?.message || {};
+        const reply = String(msg.content || msg.reasoning_content || '').trim();
+        if (!reply) throw new Error('DeepSeek 冇回應內容');
+
+        loading.remove();
+        waExplainHistory.push({ role: 'assistant', content: reply });
+        waSaveExplainHistory();
+        waRenderExplainMessages();
+    } catch (err) {
+        loading.remove();
+        waExplainHistory.pop();
+        waSaveExplainHistory();
+        waRenderExplainMessages();
+        if (input && !input.value) input.value = text;
+        if (box) {
+            const errDiv = document.createElement('div');
+            errDiv.className = 'bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl px-3.5 py-2 text-xs';
+            errDiv.textContent = `❌ 拆解失敗：${err.message}`;
+            box.appendChild(errDiv);
+            box.scrollTop = box.scrollHeight;
+        }
+    } finally {
+        waExplainBusy = false;
+        if (sendBtn) sendBtn.disabled = false;
+    }
+}
+
 // ---------- PWA Install Prompt & Service Worker ----------
 function isStandaloneMode() {
     return window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
@@ -1184,6 +1373,7 @@ function dismissWaInstallBanner() {
 // ---------- Init ----------
 document.addEventListener('DOMContentLoaded', () => {
     waLoadState();
+    waLoadExplainHistory();
     waEnsureOpening(waGetActivePersona());
     waRenderStatsStrip();
     waRenderChatList();
@@ -1202,6 +1392,16 @@ document.addEventListener('DOMContentLoaded', () => {
             if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 768) {
                 e.preventDefault();
                 sendWaMessage();
+            }
+        });
+    }
+
+    const expInput = document.getElementById('wa-explain-input');
+    if (expInput) {
+        expInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 768) {
+                e.preventDefault();
+                sendWaExplainMessage();
             }
         });
     }

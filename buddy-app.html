@@ -73,7 +73,8 @@
                         <div class="text-[10px] text-emerald-200 truncate">泰語拍檔 · 即開即傾</div>
                     </div>
                 </div>
-                <div class="flex items-center gap-1 shrink-0">
+                <div class="flex items-center gap-0.5 shrink-0">
+                    <button type="button" onclick="openWaExplain()" title="句子拆解" class="p-2 rounded-full hover:bg-white/10 active:bg-white/20 text-base">🔍</button>
                     <button type="button" onclick="openVocabBankModal()" title="生字庫" class="p-2 rounded-full hover:bg-white/10 active:bg-white/20 text-base relative">
                         📚
                         <span class="vocab-bank-nav-badge hidden absolute top-0.5 right-0.5 px-1 rounded-full bg-amber-400 text-slate-900 text-[9px] font-black"></span>
@@ -141,6 +142,7 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-0.5 shrink-0">
+                    <button type="button" onclick="openWaExplain()" title="即時句子拆解" class="p-2 rounded-full hover:bg-white/10 active:bg-white/20 text-base">🔍</button>
                     <button id="wa-zh-toggle-btn" type="button" onclick="toggleWaAllZh()" title="顯示／隱藏所有中譯" class="p-2 rounded-full hover:bg-white/10 active:bg-white/20 text-base">👁️</button>
                     <button type="button" onclick="openWaDrawer('slangs')" title="潮語庫" class="p-2 rounded-full hover:bg-white/10 active:bg-white/20 text-base">🔥</button>
                     <button type="button" onclick="toggleWaMenu(event)" title="更多選項" class="p-2 rounded-full hover:bg-white/10 active:bg-white/20 text-lg font-bold leading-none">⋮</button>
@@ -149,6 +151,7 @@
 
             <!-- Dropdown Menu (⋮) -->
             <div id="wa-more-menu" class="hidden fixed md:absolute right-2 top-16 w-52 bg-white rounded-xl shadow-xl border border-slate-100 py-1.5 z-50 text-sm text-slate-700">
+                <button type="button" onclick="closeWaMenu(); openWaExplain();" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5">🔍 即時句子拆解</button>
                 <button type="button" onclick="closeWaMenu(); openWaPersonaModal(true);" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5">✏️ 編輯角色設定</button>
                 <button type="button" onclick="closeWaMenu(); openVocabBankModal();" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5">📚 打開生字庫</button>
                 <button type="button" onclick="closeWaMenu(); openTtsSettingsModal();" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5">🔊 語音播放設定</button>
@@ -266,9 +269,30 @@
         </div>
     </div>
 
-    <script src="vocabulary.js?v=20261222a"></script>
-    <script src="vocab-bank.js?v=20261222a"></script>
-    <script src="thai-tts.js?v=20261222a"></script>
-    <script src="buddy-app.js?v=20261222a"></script>
+    <!-- Sentence Breakdown Slide-Up Sheet (句子拆解) -->
+    <div id="wa-explain-overlay" onclick="if(event.target===this) closeWaExplain()" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl h-[86dvh] sm:h-[82dvh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="px-4 py-3 bg-gradient-to-r from-blue-700 to-teal-700 text-white flex items-center justify-between gap-2 shrink-0">
+                <div class="min-w-0">
+                    <h3 class="font-bold text-base leading-tight">🔍 即時句子拆解</h3>
+                    <div class="text-[11px] text-blue-100 truncate">貼任何泰文字／句，廣東話逐詞拆解＋追問</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="clearWaExplainChat()" class="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold">清空</button>
+                    <button type="button" onclick="closeWaExplain()" class="text-white/85 hover:text-white font-bold text-lg px-1.5">✕</button>
+                </div>
+            </div>
+            <div id="wa-explain-messages" class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50"></div>
+            <form onsubmit="sendWaExplainMessage(event)" class="bg-white border-t border-slate-200 safe-bottom p-2.5 flex items-end gap-2 shrink-0">
+                <textarea id="wa-explain-input" rows="1" oninput="this.style.height='auto';this.style.height=Math.min(96,this.scrollHeight)+'px';" placeholder="貼泰文句子／生字，或者繼續追問…" class="flex-1 thai-font text-[15px] leading-snug bg-slate-100 rounded-2xl px-3.5 py-2.5 outline-none resize-none max-h-24 focus:bg-white focus:ring-2 focus:ring-blue-400 transition"></textarea>
+                <button id="wa-explain-send-btn" type="submit" aria-label="拆解" class="px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-black shrink-0 shadow-sm transition disabled:opacity-50">拆解</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="vocabulary.js?v=20261223a"></script>
+    <script src="vocab-bank.js?v=20261223a"></script>
+    <script src="thai-tts.js?v=20261223a"></script>
+    <script src="buddy-app.js?v=20261223a"></script>
 </body>
 </html>

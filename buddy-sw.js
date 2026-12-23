@@ -1,5 +1,5 @@
 // Minimal network-first Service Worker for ThaiChat PWA
-const CACHE_NAME = 'thaichat-pwa-v1';
+const CACHE_NAME = 'thaichat-pwa-v2';
 const APP_SHELL = [
     './buddy-app.html',
     './buddy-app.js',
