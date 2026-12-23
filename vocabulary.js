@@ -5563,5 +5563,8 @@ const vocabularyDataList = [
     {"thai":"ภายใต้","english":"under; according to","traditional":"根據","pronunciation":"","category":"📰 新聞新字"},
     {"thai":"ลงมติ","english":"vote; pass a resolution","traditional":"投票表決","pronunciation":"","category":"生字庫"},
     {"thai":"คุณภาพอากาศ","english":"air quality","traditional":"空氣質素","pronunciation":"","category":"生字庫"},
-    {"thai":"ยังไม่เคย","english":"still never have","traditional":"仍然未曾","pronunciation":"","category":"💬 AI 對話新字"}
+    {"thai":"ยังไม่เคย","english":"still never have","traditional":"仍然未曾","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"ขึ้นต้น","english":"to begin; start","traditional":"開首","pronunciation":"","category":"✨ 自訂新字","remark":"句子開頭"},
+    {"thai":"ขัดแย้ง","english":"contradict; conflict","traditional":"轉折、矛盾","pronunciation":"khat yaeng","category":"🇹🇭 泰語拍檔潮語","remark":"用嚟講句子前後有對比，好常用"},
+    {"thai":"แอบติดตาม","english":"secretly follow","traditional":"偷偷追蹤/悄悄關注","pronunciation":"aep tit taam","category":"🇹🇭 泰語拍檔潮語","remark":"廣東話「偷偷追」咁解，好口語"}
 ];
