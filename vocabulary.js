@@ -5607,5 +5607,12 @@ const vocabularyDataList = [
     {"thai":"นอนมากกว่าเธออีก","english":"sleep even more than you","traditional":"仲瞓得多過你","pronunciation":"","category":"💬 AI 對話新字"},
     {"thai":"สวยขึ้นอีก","english":"even prettier","traditional":"仲靚咗","pronunciation":"","category":"💬 AI 對話新字"},
     {"thai":"ขออีกอัน","english":"one more, please","traditional":"要多一個","pronunciation":"","category":"💬 AI 對話新字"},
-    {"thai":"อีกวัน","english":"another day","traditional":"另一日","pronunciation":"","category":"💬 AI 對話新字"}
+    {"thai":"อีกวัน","english":"another day","traditional":"另一日","pronunciation":"","category":"💬 AI 對話新字"},
+    {"thai":"ใบเสนอ","english":"quotation","traditional":"報價單","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"เผ็ดน้อย","english":"less spicy","traditional":"少辣啲","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"ราคาส่ง","english":"wholesale price","traditional":"批發價","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"รถไฟฟ้า","english":"electric train; metro","traditional":"電動列車；捷運／地鐵","pronunciation":"rót fai fáa","category":"✨ 自訂新字","remark":"泛指電氣化軌道列車，常指曼谷BTS/MRT；例：นั่งรถไฟฟ้าไปสยาม（搭捷運去暹羅）。"},
+    {"thai":"ขวาง","english":"to block; obstruct; be in the way","traditional":"擋住、阻擋、橫擋","pronunciation":"khwǎang","category":"✨ 自訂新字","remark":"ยืนขวางประตู＝站在門口擋住；ขวางทาง＝擋路。此句指列車停靠時勿擋車門。"},
+    {"thai":"จอด","english":"to stop; to park","traditional":"停泊；停車；列車停站","pronunciation":"chòt","category":"✨ 自訂新字","remark":"用於車輛或列車停靠，如รถกำลังจอด指列車正在停站。"},
+    {"thai":"ตัวบีเวอร์","english":"beaver","traditional":"海狸","pronunciation":"","category":"✨ 自訂新字"}
 ];
