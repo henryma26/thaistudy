@@ -5614,5 +5614,9 @@ const vocabularyDataList = [
     {"thai":"รถไฟฟ้า","english":"electric train; metro","traditional":"電動列車；捷運／地鐵","pronunciation":"rót fai fáa","category":"✨ 自訂新字","remark":"泛指電氣化軌道列車，常指曼谷BTS/MRT；例：นั่งรถไฟฟ้าไปสยาม（搭捷運去暹羅）。"},
     {"thai":"ขวาง","english":"to block; obstruct; be in the way","traditional":"擋住、阻擋、橫擋","pronunciation":"khwǎang","category":"✨ 自訂新字","remark":"ยืนขวางประตู＝站在門口擋住；ขวางทาง＝擋路。此句指列車停靠時勿擋車門。"},
     {"thai":"จอด","english":"to stop; to park","traditional":"停泊；停車；列車停站","pronunciation":"chòt","category":"✨ 自訂新字","remark":"用於車輛或列車停靠，如รถกำลังจอด指列車正在停站。"},
-    {"thai":"ตัวบีเวอร์","english":"beaver","traditional":"海狸","pronunciation":"","category":"✨ 自訂新字"}
+    {"thai":"ตัวบีเวอร์","english":"beaver","traditional":"海狸","pronunciation":"","category":"✨ 自訂新字"},
+    {"thai":"เพลิน ๆ","english":"pleasantly absorbed; relaxed","traditional":"輕鬆愉快、陶醉","pronunciation":"phloen phloen","category":"🇹🇭 泰語拍檔潮語","remark":"形容聽歌或者做嘢好投入、好舒服嘅感覺，好口語"},
+    {"thai":"แฟนตัวจริง","english":"true fan","traditional":"忠實粉絲、真愛粉","pronunciation":"faen tua jing","category":"🇹🇭 泰語拍檔潮語","remark":"泰國人講『真粉絲』會用 แฟนตัวจริง，唔好直接譯『真正粉絲』咁生硬"},
+    {"thai":"เจ็บจี๊ด","english":"heart-wrenching; emotionally piercing","traditional":"揪心、刺痛（形容歌詞或故事觸動內心）","pronunciation":"jèp jíit","category":"🇹🇭 泰語拍檔潮語","remark":"口語常用，講到歌詞或回憶好中時用，好貼地"},
+    {"thai":"คิดถึงความหลัง","english":"reminisce about the past","traditional":"懷念往事、想起從前","pronunciation":"khít thʉ̌ng khwaam lǎŋ","category":"🇹🇭 泰語拍檔潮語","remark":"比 คิดถึงอดีต 更口語自然，泰國人講舊事常用"}
 ];
